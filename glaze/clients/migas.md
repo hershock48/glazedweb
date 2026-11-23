@@ -760,3 +760,30 @@ list is in the repo README under "Review of 2026-11-19".
   and the placeholder /reviews page, which the footer links.
 - Not verified: the lockout against the real Blob store, a real mail provider,
   his real calendar feed, real Stripe, a real iPhone.
+
+## The call with Jake, 2026-11-22
+
+migas `b3fca76`. Kevin went through the launch list by phone; the transcript
+is summarised in the repo README under "The call of 2026-11-22".
+
+- Settled: hours (he set them on the admin page), prices ($250 and $400),
+  card payment through Stripe with card and Apple Pay first, the 24-hour
+  notice to move a call (now on the FAQ), and where bookings land (his
+  personal address).
+- Checked by DNS after the call: his mail is on Microsoft 365 with DNS at
+  GoDaddy. `mi-gas.net` is at Squarespace. "migas.net" without the hyphen is
+  somebody else's parked domain, which is why GoDaddy found nothing when he
+  searched it.
+- Microsoft is withdrawing password sign-in for sending mail: off by default
+  for existing accounts at the end of December 2026. Recommended a Google
+  mailbox or one on the new domain for the booking emails.
+- Built for it: the booking calendar reads several calendar links, because
+  he keeps more than one calendar and the one he shared may not be the one
+  his appointments are in.
+- Still open: which calendar he shared, the domain (Squarespace identity
+  check under way, a new domain is the fallback), a Stripe account,
+  confidentiality (he may use an AI note-taker), the lines under each
+  session, and the eight post links he texted to Kevin.
+- The card-payment rework is finished on branch `claude/nervous-moore-393ad9`
+  and merges cleanly, but is not merged or reviewed. Next 16.4.6 was merged on
+  GitHub the same week; the booking suite passes on it.

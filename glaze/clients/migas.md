@@ -787,3 +787,17 @@ is summarised in the repo README under "The call of 2026-11-22".
 - The card-payment rework is finished on branch `claude/nervous-moore-393ad9`
   and merges cleanly, but is not merged or reviewed. Next 16.4.6 was merged on
   GitHub the same week; the booking suite passes on it.
+
+## Platform demo loaded, card-payment rework merged (2026-11-27)
+
+- Jake could not get onto the platform's pages. Cause: the demo facility had
+  never been loaded into the Postgres database attached on 2026-11-16. An
+  earlier note in this file says it was; that was a wrong reading of a
+  sign-in redirect. Loaded on 2026-11-27 from the consultant page, and
+  entries now hold on the live site. Sign-in for him: facility demo, passcode
+  grow-demo.
+- migas `5e6dfa0`: the card-payment rework was reviewed and merged. The pay
+  link is the site's own and does not expire, removing a call closes its
+  payment page, and two visitors can no longer both be confirmed for one
+  time. Checked against local stand-ins only. Card payment stays off until
+  Jake has a Stripe account and Kevin sets the key and the webhook secret.

@@ -820,3 +820,22 @@ is summarised in the repo README under "The call of 2026-11-22".
   link he sent looks like the wrong calendar.
 - Still off on both live sites: mail, his calendar link, the reminder, card
   payment, and photo and video storage on the platform.
+
+## Uploads on, and four questions closed (2026-11-27)
+
+- Platform: a public Blob store, `remotegrowsolutions-uploads`, was created
+  and attached at Kevin's say-so. Photo and video upload are on. A test clip
+  went through the live entry form on the demo, played, and was removed. Not
+  tried from a real iPhone. rgs `9efff2c`.
+- Confidential: yes (Kevin, relaying Jake). On the consulting page as a plain
+  yes, migas `9325935`. It does not mention the AI note-taker he raised.
+- Daily stays Monday to Friday. Kevin's call; Jake will say if the weekend
+  counts.
+- Level names and prices are closed: he confirmed the prices and has not
+  asked for other names.
+- Instagram: Kevin counts the four links as supplied. Instagram does not show
+  a post's picture to a signed-out fetch, so the tiles still show his own room
+  photographs and open the posts he chose. The pictures need to come as files.
+- Still waiting on Jake: the right calendar link, a mailbox that can send, a
+  Stripe account, the domain, the lines under each session, the Aroya API key,
+  and which call-recording setup he wants.

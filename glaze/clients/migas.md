@@ -839,3 +839,16 @@ is summarised in the repo README under "The call of 2026-11-22".
 - Still waiting on Jake: the right calendar link, a mailbox that can send, a
   Stripe account, the domain, the lines under each session, the Aroya API key,
   and which call-recording setup he wants.
+
+## The platform's consultant cookie (2026-11-27)
+
+- rgs `89e39bb`: the consultant cookie was a plain hash of the passcode, so
+  the cookie for any guess could be computed and tried on `/admin` without
+  touching the sign-in page or its limit. It is now signed with a server-side
+  secret, and the consultant sign-in also caps wrong guesses from everyone
+  together at thirty an hour. Everyone was signed out once.
+- Both of his codes are four digits. The limits slow a sweep and do not stop
+  one. Longer codes are Kevin's to set in Vercel (`RGS_ADMIN_PASSCODE`,
+  `MIGAS_ADMIN_PIN`). Never write either code in a repo or a note.
+- Not checked on the live site: signing in as consultant after the change.
+  It passed on a local production build.

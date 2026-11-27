@@ -801,3 +801,22 @@ is summarised in the repo README under "The call of 2026-11-22".
   payment page, and two visitors can no longer both be confirmed for one
   time. Checked against local stand-ins only. Card payment stays off until
   Jake has a Stripe account and Kevin sets the key and the webhook secret.
+
+## The links he was sent, checked (2026-11-27)
+
+- **The address to give out is `migas.glazedweb.com/demo`.** The bare host is
+  still the August proposal, with the old prices. A text drafted for him named
+  the bare host as "the public site"; caught before it went.
+- migas `4547fb1`: the logo on every page pointed at `/`, which on that host
+  is the proposal, so one tap from inside the site opened the pitch.
+  `components/HomeLink.tsx` sends home links to `/demo` on that host.
+- His sign-ins: the site's `/admin` with the PIN, the platform's
+  `/admin/login` with the consultant passcode, and the platform's `/login`
+  for clients. The demo is a client facility, not a separate page.
+- The demo's readings are dated from the day it is loaded and go stale in a
+  few days. "Rebuild the demo facility" on the consultant page reloads it.
+- The doc for him (the open-items doc) was brought up to date with the call:
+  the demo works, Stripe is chosen, his mail is on Microsoft, and the calendar
+  link he sent looks like the wrong calendar.
+- Still off on both live sites: mail, his calendar link, the reminder, card
+  payment, and photo and video storage on the platform.

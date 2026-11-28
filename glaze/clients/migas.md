@@ -903,3 +903,14 @@ is summarised in the repo README under "The call of 2026-11-22".
   unchecked by us.
 - The brief for his ChatGPT was refreshed the same day: the calendar, the
   Videos list, the sheet photo and run history moved to built.
+
+## Checked on the live site, signed in (2026-11-28)
+
+- Kevin signed in on both sites and the platform was walked live as
+  consultant: calendar, Videos, run pages, a sheet photo and a test video all
+  work. Test items were removed. The MI Gas admin PIN sign-in works too.
+- rgs `f0ef094`: the demo's finished Gelato 41 run now has a full history
+  (46 entries, runoff EC climbing from day 35). The live demo was rebuilt at
+  Kevin's word the same day, so its readings are dated from 2026-11-28.
+- The demo has no videos, photos or sheet photos in it. Those need real files.
+- Still not checked: a real phone, and the grower's sign-in on the live site.

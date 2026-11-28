@@ -878,3 +878,15 @@ is summarised in the repo README under "The call of 2026-11-22".
 - Not built, on purpose: per-person accounts, a company level above
   facility, a "reviewed" mark, and anything needing a model inside the app.
 - Not checked on the live site signed in, or from a real phone.
+
+## Second pass on the four gaps (2026-11-28, later)
+
+- Kevin asked for the round to be double checked. rgs `6471083`: seven
+  faults found on a re-read and fixed. The calendar's "Past due" meant before
+  the week on screen (looking ahead called tomorrow's work late); a save dated
+  in another week seemed to vanish; the run page lost entries when a harvest
+  was dated back more than 14 days; two photos that could not be shrunk could
+  sink the whole entry; retakes were never removed from storage; a clear PNG
+  shrank to black; a run in an archived room still drew on the calendar.
+- Checked locally: 56 in a scripted browser, 19 on the sign-in, 49 unit
+  tests. Still not checked on the live site signed in, or from a real phone.

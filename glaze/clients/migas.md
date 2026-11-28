@@ -890,3 +890,16 @@ is summarised in the repo README under "The call of 2026-11-22".
   shrank to black; a run in an archived room still drew on the calendar.
 - Checked locally: 56 in a scripted browser, 19 on the sign-in, 49 unit
   tests. Still not checked on the live site signed in, or from a real phone.
+
+## His eight wording changes applied (2026-11-28)
+
+- migas `0e1503c`: the eight changes from his note of 2026-11-27 are on the
+  site, at Kevin's go. Four small calls on top of his words are listed in the
+  migas README (the hero button still says "Learn it", "etc." dropped,
+  hyphens added, and the "After" step on the consulting page now says "You
+  get the call notes" so it agrees with the session lines).
+- The hero numbers ("since 2012", "thousands of lights and hundreds of
+  thousands of square feet of canopy under management") are his claims,
+  unchecked by us.
+- The brief for his ChatGPT was refreshed the same day: the calendar, the
+  Videos list, the sheet photo and run history moved to built.

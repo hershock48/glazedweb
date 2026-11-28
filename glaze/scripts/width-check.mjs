@@ -17,9 +17,10 @@
  * finish three quarters of a second after networkidle, and auditing mid-fade
  * reports the composited in-between colour as a contrast failure: 27 nodes of
  * it on one build, every one a blend that does not exist on the settled page.
- * This waits for every finite animation and transition to finish before it
- * measures. Shorten that wait and you will get a page of failures that describe
- * the harness rather than the site.
+ * This waits up to ten seconds for every finite animation and transition that
+ * is running on the clock to finish before it measures, and names anything
+ * still moving at the limit. Shorten that wait and you will get a page of
+ * failures that describe the harness rather than the site.
  *
  * Generalised from pjs/tools/width-check.mjs: routes and widths come from
  * arguments, axe resolves like the house auditor, and the reveal-forcing step
@@ -35,6 +36,9 @@ const chromium = await loadChromium();
 const BASE = arg("base", "http://127.0.0.1:4490");
 const ROUTES = arg("routes", "/").split(",").map((r) => r.trim()).filter(Boolean);
 const WIDTHS = arg("widths", "320,768").split(",").map((w) => parseInt(w.trim(), 10)).filter(Boolean);
+// The most the settle below waits on one route. An entrance is over long
+// before this. A page still moving at the limit is measured as it stands.
+const SETTLE_LIMIT_MS = 10_000;
 
 // --cookie name=value lets the harness through a gate; see the matching
 // note in audit.mjs (the PIN-gated workroom screens audit as the gate
@@ -65,14 +69,17 @@ for (const width of WIDTHS) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   if (COOKIE) await context.addCookies([COOKIE]);
   const page = await context.newPage();
+  // The route being measured, so a console error says which page logged it.
+  let current = "";
   page.on("console", (m) => {
     if (m.type() === "error") {
       consoleErrors += 1;
-      console.log(`  console error at ${width}: ${m.text().slice(0, 120)}`);
+      console.log(`  console error at ${width} ${current}: ${m.text().slice(0, 120)}`);
     }
   });
 
   for (const route of ROUTES) {
+    current = route;
     await page.goto(BASE + route, { waitUntil: "networkidle" });
 
     // Reveal-on-scroll content does not exist for axe until it has been
@@ -94,7 +101,7 @@ for (const width of WIDTHS) {
 
     // Then wait for the page to actually stop moving. getAnimations() covers
     // both the CSS transitions on the reveal and any keyframe entrance.
-    await page.evaluate(async () => {
+    const unsettled = await page.evaluate(async (limit) => {
       // Infinite animations never resolve `finished`; awaiting one hangs the
       // harness forever, which is what it did on the first run of the original
       // file (a breathing status dot). Only wait for animations that end.
@@ -106,13 +113,36 @@ for (const width of WIDTHS) {
           // end of it. This has just scrolled back to the top, so their
           // `finished` never resolves and the run hung (MI Gas, 2026-11-11: a
           // progress line under the header and photos drifting with scroll).
-          if (a.timeline && a.timeline !== document.timeline) return false;
+          // An animation with no timeline never finishes either. instanceof
+          // rules out both, where comparing against document.timeline let a
+          // null timeline through.
+          if (!(a.timeline instanceof DocumentTimeline)) return false;
+          // A paused animation never finishes. A reveal that waits, paused,
+          // for a class this file does not add would hang the run silently.
+          if (a.playState !== "running") return false;
           const it = a.effect?.getTiming?.().iterations;
           return it !== Infinity;
-        })
-        .map((a) => a.finished.catch(() => {}));
-      await Promise.all(ending);
-    });
+        });
+      const left = new Set(ending);
+      const done = ending.map((a) => a.finished.then(() => left.delete(a), () => left.delete(a)));
+      // Something that runs very long (a 60s pan over a hero photo) would
+      // stall every route, so the wait has a ceiling. Whatever is still going
+      // when it is reached gets named, because it can show up below as a
+      // contrast failure sampled mid-fade.
+      await Promise.race([Promise.all(done), new Promise((r) => setTimeout(r, limit))]);
+      return [...left].map((a) => {
+        const el = a.effect?.target;
+        // className is an object on SVG elements, so read the attribute.
+        const cls = el?.getAttribute("class")?.trim().split(/\s+/)[0];
+        const what = el ? `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${a.effect.pseudoElement ?? ""}` : "no element";
+        const name = a.animationName || (a.transitionProperty ? `transition of ${a.transitionProperty}` : "script animation");
+        const end = a.effect?.getComputedTiming?.().endTime;
+        return `${name} on ${what}${Number.isFinite(end) ? ` (${Math.round(end / 1000)}s long)` : ""}`;
+      });
+    }, SETTLE_LIMIT_MS);
+    if (unsettled.length) {
+      console.log(`  note ${width} ${route}  still moving after ${SETTLE_LIMIT_MS / 1000}s, measured anyway: ${unsettled.join(", ")}`);
+    }
     // Outlive the longest reveal transition (commonly 700ms) so axe never
     // samples a half-faded element; see the matching note in audit.mjs.
     await page.waitForTimeout(1100);

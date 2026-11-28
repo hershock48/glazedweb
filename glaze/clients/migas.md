@@ -852,3 +852,29 @@ is summarised in the repo README under "The call of 2026-11-22".
   `MIGAS_ADMIN_PIN`). Never write either code in a repo or a note.
 - Not checked on the live site: signing in as consultant after the change.
   It passed on a local production build.
+
+## Jake's notes of 2026-11-27, and the four gaps built (2026-11-28)
+
+- He sent a shared iCloud note ("Kevin software") and a ChatGPT planning
+  session over two screen recordings. The note's 11/27 part is eight wording
+  changes for the website, including the answer on the lines under each
+  session: no "written recommendations or actions", say "call notes that
+  detail the solutions and recommendations". **Not applied yet; waiting on
+  Kevin's go.**
+- The planning session mostly proposes what exists. Checked line by line
+  against the running app. A brief of what the platform does today was
+  written for him to paste into that chat; it needs refreshing after each
+  build.
+- His empty "Hill Family Farms" is a facility made from a sample inquiry.
+  The filled demo is Northstar, the same facility from both sides.
+- rgs `148f56b`: built the four things his notes asked for that were
+  missing. A Videos section per room, a page per run with its whole history,
+  a photo of the paper runoff sheet on the daily entry (ticks the runoff
+  line, carries no numbers), and the facility calendar.
+- **The calendar reverses his own instruction of 2026-11-16** (no timeframe
+  at the tab level). Built at Kevin's word after the planning session asked
+  for it. Dated work still sits under each room too. If he objects, the page
+  and the tab are all there is to remove.
+- Not built, on purpose: per-person accounts, a company level above
+  facility, a "reviewed" mark, and anything needing a model inside the app.
+- Not checked on the live site signed in, or from a real phone.

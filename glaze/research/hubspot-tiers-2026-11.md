@@ -326,7 +326,59 @@ Still open:
 - Is marketing email in or out. It was left out of the EASE demo on purpose.
 - Do we rent one small server for the run-beside tools, or stay off servers.
 
+## 11. The audit of our own build, 2026-11-28
+
+Kevin, after the first build: "how do you add a new quote? ... where are
+these to-dos coming from? i feel like there are gaping holes in the logic,
+ux, and ui in this product. keep researching." He was right on both counts:
+a quote could only arrive through the site, and the to-do list was three
+planted samples.
+
+**How the others do it** (read 2026-11-28):
+
+- **HubSpot** creates a task by itself in three ways: a workflow action, a
+  step in a sequence, or an automation on a deal stage. The workflow and the
+  queue routes are Professional tier. On Starter, tasks are typed.
+- **Square** turns an accepted estimate into an invoice. Doing that
+  automatically is a paid plan; by hand it is a menu item. A deposit is set
+  on the invoice, never on the estimate.
+- **WooCommerce** moves a paid order through Processing (paid, waiting to be
+  fulfilled) to Completed, with On hold for payments that need confirming
+  and Refunded after a refund.
+
+**The three rules that came out of it**, now at the top of
+`ease/demo/office.js`:
+
+1. The to-do list is worked out from the state of things, not typed. A
+   request with no price, a sent quote with no answer after three days, a
+   won quote not paid, a paid order not shipped, plus reminders set by hand.
+   Each line says where it came from and carries the button that settles it.
+   This is the part HubSpot charges $1,450 a month for.
+2. Anything the site can create, the owner can create and correct by hand.
+3. Nothing is emailed on one press. A review shows the email first, and for
+   a quote the price per unit.
+
+A quote now runs new, quoted, won, paid, shipped, and paid things wait in an
+Orders section until they ship. That closes the gap between "accepted" and
+"done" that Square closes with its invoice and WooCommerce with Processing.
+
+**The method worth reusing.** For each thing the product holds (customer,
+quote, order, reminder, email, note), ask five questions: can the owner make
+one by hand, see it, change it, remove it, and find it. Then ask what happens
+next after every button. The first build failed "make one by hand" for three
+of six and "what happens next" for an accepted quote.
+
+**Holes still open** (the list is in `ease/README.md`): an order taken by
+phone, more than one item on a quote, refunds, editing the saved emails and
+terms, deleting and merging, a reason for a lost quote, reports, telling the
+owner the moment a request arrives, a print layout for a quote, a shorter
+office on a phone, staff accounts.
+
 ## Sources
+
+- HubSpot, create tasks and task queues: https://knowledge.hubspot.com/tasks/create-tasks and https://knowledge.hubspot.com/tasks/use-task-queues
+- Square, estimates: https://squareup.com/help/us/en/article/7215-create-an-estimate-online
+- WooCommerce, order statuses: https://woocommerce.com/document/managing-orders/order-statuses/
 
 - HubSpot Customer Platform pricing, read 2026-11-28: https://www.hubspot.com/pricing/suite/starter?term=monthly
 - HubSpot Starter, free compared with Starter: https://www.hubspot.com/products/crm/starter

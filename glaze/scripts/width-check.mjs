@@ -119,7 +119,8 @@ for (const width of WIDTHS) {
           if (!(a.timeline instanceof DocumentTimeline)) return false;
           // A paused animation never finishes. A reveal that waits, paused,
           // for a class this file does not add would hang the run silently.
-          if (a.playState !== "running") return false;
+          // One left running at playbackRate 0 never advances, so the same.
+          if (a.playState !== "running" || a.playbackRate === 0) return false;
           const it = a.effect?.getTiming?.().iterations;
           return it !== Infinity;
         });
@@ -136,7 +137,9 @@ for (const width of WIDTHS) {
         const cls = el?.getAttribute("class")?.trim().split(/\s+/)[0];
         const what = el ? `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${a.effect.pseudoElement ?? ""}` : "no element";
         const name = a.animationName || (a.transitionProperty ? `transition of ${a.transitionProperty}` : "script animation");
-        const end = a.effect?.getComputedTiming?.().endTime;
+        // endTime is in the animation's own time, so a faster or slower
+        // playback rate changes how long it takes on the clock.
+        const end = a.effect?.getComputedTiming?.().endTime / Math.abs(a.playbackRate);
         return `${name} on ${what}${Number.isFinite(end) ? ` (${Math.round(end / 1000)}s long)` : ""}`;
       });
     }, SETTLE_LIMIT_MS);

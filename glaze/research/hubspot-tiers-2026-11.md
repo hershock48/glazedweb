@@ -311,8 +311,15 @@ week. Items 4 and 5 make the switch itself painless.
 
 ## 10. Rulings this needs from Kevin
 
-- Is the back office an EASE feature, or the next piece of Glaze Panel sold
-  to every ordering client?
+**Ruled 2026-11-28:** the back office is offered to every Glazed Web client
+who wants it. Kevin also said "build them all", and the five items in section
+9 were built into the EASE demo the same day (ease commit `11b8406`, demo
+only: no email is sent, nothing is charged). `ease/demo/office.js` names no
+business, so it ports by swapping the `office` block in `data.mjs`. Row in
+`glaze/catalog/apps.md`.
+
+Still open:
+
 - What sits inside the monthly and what is an add-on. This note proposes the
   Starter column inside the monthly and the Professional column as add-ons.
   No prices are proposed here.

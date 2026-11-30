@@ -431,6 +431,17 @@ custom reports start at Professional).
 | Tickets | Free | None |
 | AI note-taker and agents | Starter | None, by our own rule |
 
+**Update, later on 2026-11-30.** Kevin: "we need to have EVERYTHING that
+the 20/mo plan has and more and do it better." Seven of the eleven rows
+above were built that day (ease `8687685`, in `demo/office-more.js`):
+newsletters to groups, saved groups, fields you add yourself, boards with
+your own stages, rules you build, a booking page, and tickets (called
+problems). Two are partly met: a call log with tap-to-call but no dialing
+through the site, which needs a phone carrier, and a home-screen app rather
+than an app-store one. A bill with a pay button for an unpaid order was
+added too. Four rows still stand: the whole inbox logged by itself, live
+chat, connections to other apps, and AI tools.
+
 **Not attempted** (Professional and Enterprise): sequences, forecasting,
 lead scoring, custom reports, e-signature, help desk, knowledge base,
 surveys, social posting, SEO tools, approvals, attribution.

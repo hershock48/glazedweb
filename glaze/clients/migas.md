@@ -951,3 +951,19 @@ is summarised in the repo README under "The call of 2026-11-22".
 - Not checked: a real phone, Safari or Firefox, the new booking files on the
   real Blob store, card payment against Stripe itself, and the live platform
   signed in after this deploy.
+
+## The round of 2026-11-30: advisory rooms, videos, limits, headers
+
+- The open questions for Jake and for Kevin now live in one Claude Doc,
+  "Open questions for Jake", kept as a living list. New questions go there,
+  and answered ones move to its Answered section.
+- rgs `d478d6a`: veg, mother and clone rooms have their own page and entry
+  form (they wore the flower room's, and their charts could never draw). A
+  canopy video the browser cannot play says so and offers a download. Server
+  actions take 4.45 MB, under the hosting's cap. A failed request logs one
+  line with its code, route and facility.
+- migas `abd8b37`: X-Powered-By off, a Content-Security-Policy and a
+  Permissions-Policy on every response, the same size limit and error line,
+  and a last-resort error page. pay-check 78 of 78.
+- Not checked: a real iPhone clip on a Windows machine, a real phone, and
+  the live sites signed in after these deploys.

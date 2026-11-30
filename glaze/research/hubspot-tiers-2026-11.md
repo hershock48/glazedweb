@@ -368,11 +368,26 @@ one by hand, see it, change it, remove it, and find it. Then ask what happens
 next after every button. The first build failed "make one by hand" for three
 of six and "what happens next" for an accepted quote.
 
-**Holes still open** (the list is in `ease/README.md`): an order taken by
-phone, more than one item on a quote, refunds, editing the saved emails and
-terms, deleting and merging, a reason for a lost quote, reports, telling the
-owner the moment a request arrives, a print layout for a quote, a shorter
-office on a phone, staff accounts.
+**Holes found on 2026-11-28, all built on 2026-11-30** (ease `ff47a3f`, the
+table is in `ease/README.md`): an order taken by phone, more than one item on
+a quote with shipping and a deposit, refunds and cancellations, editing the
+saved emails and terms, removing and merging, a reason for a lost quote,
+reports, telling the owner the moment a request arrives, a question, a "no"
+and a print layout on the customer's quote page, tabs so a phone shows one
+screen, and people with roles.
+
+**What open source did and did not do for the demo.** Nothing was vendored.
+The demo is a static page with no build step, and the three places a library
+would go (CSV reading, charts, drag and drop) are each under forty lines
+there. The libraries in section 5 are for the real build.
+
+**What is left is the real build.** The demo holds everything in one
+browser, sends nothing, charges nothing and cannot enforce a role. The
+product needs a database, a sign-in per person, Resend for sending and
+receiving, a scheduler, and Square behind Pay and Refund. Starting points we
+own: the store and gate in `anchor/lib/workroom`, the newsletter and drip in
+`beanumber`, notification-outbox 1.0.0. That is a job of its own and needs
+Kevin for the database and the keys.
 
 ## Sources
 

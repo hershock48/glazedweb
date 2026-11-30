@@ -389,6 +389,60 @@ own: the store and gate in `anchor/lib/workroom`, the newsletter and drip in
 `beanumber`, notification-outbox 1.0.0. That is a job of its own and needs
 Kevin for the database and the keys.
 
+## 12. Where it stacks up, 2026-11-30
+
+After the eleven-hole build (ease `1d25ae4`). "Built" means built in the
+demo: it works in one browser, with nothing sent, charged or saved to a
+server. HubSpot is a running product. That is the biggest line in this
+comparison until the real build exists.
+
+**Ahead of HubSpot's $20 Starter plan.** These are Professional features
+($1,450 a month) or things HubSpot does not do:
+
+| Job | HubSpot has it from | Ours |
+|---|---|---|
+| Quotes sent as a page to accept and pay | Professional | Built: several lines, shipping, deposit, a question, a no, print |
+| Seeing that a quote was opened | Professional | Built |
+| An orders list: to ship, shipped, tracking | Professional | Built, with orders by hand, cancel and refund records |
+| To-dos that create themselves | Professional | Built, routed to a person |
+| Finding and merging duplicate customers | Professional | Built (same name or phone) |
+| Orders on the customer's record | Only through a connector | Built in: the store and the list are one system |
+| An order-again link per customer | Not offered | Built |
+| A reorder email when a customer goes quiet | Starter, as a rule you build | Built in, with a review first |
+
+**Level with Starter:** the customer list and record, notes and a timeline,
+reminders, email from the record with saved emails, import and export,
+people with roles, and reports (ours are five fixed tables; HubSpot's
+custom reports start at Professional).
+
+**Behind Starter.** HubSpot has these at $20 or free and we have none:
+
+| Job | HubSpot | Ours |
+|---|---|---|
+| Newsletters and marketing email | Free: 2,000 a month | Only the reorder email |
+| The whole inbox logged by itself | Free | Forward an email to file it |
+| Saved groups of customers | Free 10, Starter 50 | Only "gone quiet" |
+| Fields you add yourself | Free 10, Starter 1,000 | Fixed fields |
+| More than one board, your own stages | Starter: 15 | One board, four stages |
+| Rules you build yourself | Starter: 50 | Fixed behaviors, no builder |
+| Calling, booking links, live chat | Starter | None |
+| A phone app | Free | A phone-sized web page |
+| Connections to other apps | About 2,000 | None |
+| Tickets | Free | None |
+| AI note-taker and agents | Starter | None, by our own rule |
+
+**Not attempted** (Professional and Enterprise): sequences, forecasting,
+lead scoring, custom reports, e-signature, help desk, knowledge base,
+surveys, social posting, SEO tools, approvals, attribution.
+
+**The honest read.** For a business that sells from a store, quotes the big
+jobs and lives on reorders, this covers what Starter is used for and adds
+the part of Professional that business would want next, without the $1,430
+jump. For a business that runs on outbound email, phone calls or a
+marketing calendar, HubSpot Starter is the better tool and we should say so.
+The next gap to close, if any, is newsletters with saved groups: we own the
+engine in `beanumber`.
+
 ## Sources
 
 - HubSpot, create tasks and task queues: https://knowledge.hubspot.com/tasks/create-tasks and https://knowledge.hubspot.com/tasks/use-task-queues

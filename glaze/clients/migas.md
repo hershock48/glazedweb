@@ -914,3 +914,40 @@ is summarised in the repo README under "The call of 2026-11-22".
   Kevin's word the same day, so its readings are dated from 2026-11-28.
 - The demo has no videos, photos or sheet photos in it. Those need real files.
 - Still not checked: a real phone, and the grower's sign-in on the live site.
+
+## The audit and its fixes (2026-11-28 to 2026-11-30)
+
+- Kevin asked for both products to be gone through top to bottom. Fourteen
+  finders read the platform and the MI Gas site, and a second agent checked
+  each finding: 282 in all, 2 thrown out, 2 left as taste calls. 25 need a
+  call from Kevin or Jake and were not built.
+- The rest were fixed in 18 groups, each on its own branch with an
+  adversarial review and a fix-up, then merged and checked together.
+- migas `7a6c3aa` (6 commits on `0e1503c`), live 2026-11-28. A booking keeps
+  every answer when a send fails and books once when sent twice. A message is
+  stored before it is mailed, so a failed send is listed on /admin instead of
+  lost. Jake can move a call on /admin, and Remove takes two presses and keeps
+  a copy. The home page's motion has a pause button. Booking records are saved
+  as new files and also under the old name, so a rollback still finds every
+  booking (rehearsed, 43 of 43). The end-to-end pay check passed 78 of 78.
+- rgs `be69d7f` (28 commits on `f20dc11`), live 2026-11-30. The entry form
+  keeps what was typed through any failed save. A correct sign-in no longer
+  resets the wrong-guess count, and growers stay signed in for 30 days of
+  use. A double press can no longer close a run, and runs can be corrected.
+  Flags read only the current run, and an old reading never shows green. The
+  consultant home lists who needs him first, naming the room and the reason.
+  Call items follow their note, and an approved report stays as approved
+  until it is approved again. Charts read on a phone, Compare picks runs, and
+  status no longer rests on colour alone (out of range is now yellow, apart
+  from the brand amber). Data written by the old code opens and saves on the
+  new code and the other way round: 146 page loads and 41 forms. 278 tests.
+- glazedweb `d6322bd`: width-check no longer hangs on the MI Gas site, and
+  motion-check measures movement under reduced motion.
+- Open for Kevin or Jake: how a booked call is held (phone or video), a
+  privacy notice and refund terms before card payment goes live, whether
+  growers may change targets, closing or deleting facilities, the
+  facility-wide wrong-guess limit, the yellow, the home-screen name, the pause
+  button, and real sensor-platform exports to test against.
+- Not checked: a real phone, Safari or Firefox, the new booking files on the
+  real Blob store, card payment against Stripe itself, and the live platform
+  signed in after this deploy.

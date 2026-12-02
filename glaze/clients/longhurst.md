@@ -2,7 +2,7 @@
 
 **Repo** `longhurst` (private) · **Host** longhurst.glazedweb.com (proposal at `/`, demo at `/demo`, all noindex) · **Prospect**, not signed · Built 2026-12-02 · nothing sent
 
-**Build page** glazedweb.com/build/longhurst · **Agreement** glazedweb.com/agreement/longhurst · registry row `longhurst` in `lib/customOrders.js`. **Price not yet ruled:** the letter and the row say $2,000 + $150/mo, the Baker's Dozen menu item.
+**Build page** glazedweb.com/build/longhurst · **Agreement** glazedweb.com/agreement/longhurst · registry row `longhurst` in `lib/customOrders.js`. **Price ruled by Kevin 2026-12-02:** $2,000 + $150/mo, the Baker's Dozen menu item, in the registry and on the proposal.
 
 ## What she is
 
@@ -31,5 +31,5 @@ The full research, with a source for every line, is in the repo README.
 
 ## Open
 
-Price; whether photographs are in the build fee; footer credit wording; the patient phone
+Whether photographs are in the build fee; footer credit wording; the patient phone
 number (four in circulation); everything in the README's "Before launch" list.

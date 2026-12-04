@@ -22,6 +22,7 @@ printed guide, newsletter, centerstagetdc.org registered 2026-08-31).
 
 - **No glazedweb site changes beyond the agreement row.** Kevin, 2026-11-13.
 - The printed season guide wins where it and the old website disagree.
+- **No booking on the site** (Kevin, 2026-12-04). They like the flow they have: a parent fills out the Compete Studio form, it comes into Compete Studio as a prospect, and the front desk confirms and reaches out. They also bill through Compete Studio. The new site keeps that form (hosted at core.competestudio.com, already tied to their account), so no API key is needed; a key would only matter for a form of our own feeding Compete Studio, and no public Compete Studio API turned up. The agreement scope says this since 2026-12-04. The pitch still argues against the callback form (letter headline, finding 03, audit finding 02, the demo's Sign up buttons and its "what does Compete Studio bill you" question) and needs reworking before anyone shows it again.
 - No photos of children anywhere in the pitch; one parent quote trimmed, never reworded.
 - Footer credit "Double Dipped by Glazed Web", as on Bates.
 

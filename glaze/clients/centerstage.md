@@ -1,6 +1,6 @@
 # Center Stage The Dance Collective
 
-**Repo** none yet (the pitch deploys from a local folder) · **Host** centerstage.glazedweb.com, Vercel project `centerstage` (proposal at `/`, demo at `/demo`, teardown at `/audit`, all noindex) · **Prospect**, not signed · Scouted 2026-11-12
+**Repo** none yet. The pitch deployed from a local folder that is no longer on Kevin's PC (checked 2026-12-04); the only copy is the Vercel deployment, so pull its files down before any pitch change · **Host** centerstage.glazedweb.com, Vercel project `centerstage` (proposal at `/`, demo at `/demo`, teardown at `/audit`, all noindex) · **Prospect**, not signed · Scouted 2026-11-12
 
 **Agreement** glazedweb.com/agreement/centerstage · registry row `centerstage` in `lib/customOrders.js`, with **no build page** on purpose (Kevin, 2026-11-13: "sign the agreement, pay the build fee, and pay the monthly fee. thats all it needs to be"). The letter's four Launch buttons go straight to the agreement. **Price ruled by Kevin 2026-11-13:** $2,000 build and $150 a month, the menu's Baker's Dozen.
 
@@ -11,7 +11,10 @@ A dance studio at 12898 Beadle Lake Road, Battle Creek, (269) 979-4500, founded
 current owner is not confirmed, so the agreement names no signer. Six levels from 18 months to 18
 (Tumble Tots to Tweens & Teens), ballet to the new K-Pop and TikTok labs, and a
 Showteam. Tuition comes off a card on file on the 1st; sign-ups today go through
-a Compete Studio callback form. Two names in use: Center Stage Dance Studio
+a Compete Studio callback form, and their current email goes to their
+Compete Studio account (Kevin, 2026-12-04), so anything sent to that address,
+our letter or a sign-up from the new site, lands where the front desk already
+works. Two names in use: Center Stage Dance Studio
 (since 1984, page titles, Google) and Center Stage The Dance Collective (logo,
 printed guide, newsletter, centerstagetdc.org registered 2026-08-31).
 
@@ -26,3 +29,4 @@ printed guide, newsletter, centerstagetdc.org registered 2026-08-31).
 
 - Who owns the studio now and signs, `clientLegal`, and which domain: TODO on the row.
 - Whether a dance studio is on the menu under the 2026-09-01 ordering focus (Kevin).
+- Kevin saw an "unsecure and unsafe" warning opening the proposal in another browser (2026-12-04). Every server-side check passed that day: valid `*.glazedweb.com` certificate to 2027-01-06, http redirects to https, no insecure content, both studio domains on valid certificates. Waiting on which browser and the exact wording; the likeliest cause is a phishing filter reacting to the demo, a copy of a real studio's site on our subdomain.

@@ -30,5 +30,6 @@ printed guide, newsletter, centerstagetdc.org registered 2026-08-31).
 ## Open
 
 - Who owns the studio now and signs, and `clientLegal`: TODO on the row.
+- **A news corner and a workroom, likely wanted** (Kevin, 2026-12-04, "i believe"). They put out a newsletter, flyers and the like, and would want an updates or news corner on the site that they post to themselves, uploading documents (the newsletter PDF, a flyer) from a workroom. Start from copperac's workroom (passcode gate, store, events editor with flyer images); PDF upload is new to the line. Not in the agreement scope yet: waiting on Kevin to say whether it goes in at the ruled $2,000 + $150, the way Anchor's and Copper's workrooms sit inside their monthly.
 - Whether a dance studio is on the menu under the 2026-09-01 ordering focus (Kevin).
 - Kevin saw an "unsecure and unsafe" warning opening the proposal in another browser (2026-12-04). Every server-side check passed that day: valid `*.glazedweb.com` certificate to 2027-01-06, http redirects to https, no insecure content, both studio domains on valid certificates. Waiting on which browser and the exact wording; the likeliest cause is a phishing filter reacting to the demo, a copy of a real studio's site on our subdomain.

@@ -1,5 +1,5 @@
 import { verifyStripeSignature } from "@/lib/stripe";
-import { getCustomOrder, money } from "@/lib/customOrders";
+import { getCustomOrder, money, firstInvoicePhrase } from "@/lib/customOrders";
 import { ORDER_TO } from "@/lib/contact";
 
 /**
@@ -121,8 +121,10 @@ export async function POST(req) {
       if (obj.mode !== "subscription") break;
       await tell(`${order.client} started the monthly plan${tag}`, [
         `${order.client} just started the ${money(order.monthly)} a month plan on glazedweb.com.`,
+        ...(firstInvoicePhrase(order) ? [`The first payment also carried ${firstInvoicePhrase(order)}.`] : []),
         ``,
         `Paid by:      ${obj.customer_details?.email || obj.customer_email || "unknown"}`,
+        `First charge: ${Number.isFinite(obj.amount_total) ? money(obj.amount_total / 100) : "unknown"}`,
         `Subscription: ${obj.subscription || "pending"}`,
         `Session:      ${obj.id}`,
         `When:         ${new Date((obj.created || 0) * 1000).toISOString()}`,

@@ -1,17 +1,28 @@
 # Cascarelli's of Homer
 
-**Repo** `cascarellis` · **Live** cascarellis.com
+**Repo** `cascarellis` · **Live** www.cascarellisofhomer.com (since 2026-12-06)
 
 ## What they are
 
 Pizza restaurant and tavern in Homer, Michigan, since 1935. **The Albion location
 is permanently closed**, so the work targets Homer only. POS is Aloha.
 
-Spec build, with permission.
+Began as a spec build, with permission. A client since 2026-12-06: the owners
+approved the site, it went live on its own domain, and the build fee is paid.
+The owners are Erin Cascarelli-Sullivan and her brother Ryan; Kevin's contact
+is Erin's daughter, also Erin, who is the fourth generation.
+
+**cascarellis.com is not theirs.** Someone else holds it and a broker wanted
+$100 just to ask. The site is on cascarellisofhomer.com, registered through
+Vercel by glazedweb, www primary.
 
 ## Terms
 
-Around $1,500 build plus $100 a month.
+$150 a month (Kevin, 2026-12-06), started by the client on
+`glazedweb.com/agreement/cascarellis`. The first payment carries $15, one
+time, for the domain's first year. The build fee is paid, outside the card
+buttons; the registry row carries the quote on file, $1,500, until Kevin
+confirms the figure. The registry row is the price of record.
 
 ## Decisions on file
 
@@ -23,7 +34,11 @@ trends. Same keep-their-brand play as Super Duper and Copper AC.
 to be told it's going to be a while on a Friday." Warm, normal restaurant tone.
 
 **The owner likes highlighting the specialty nuts**, especially cashews and
-redskin peanuts, and wants to sell them online via Stripe Checkout.
+redskin peanuts. **They are not sold online** (the family, 2026-11-30): nobody
+watches a website or an inbox often enough to fill orders, so `/nuts` shows the
+prices and the number to call. They want online ordering later. The cart and
+Stripe Checkout route that were built came out; `cascarellis` commit `b51ed9e`
+is the last with them.
 
 **The tap list is managed in Scooplist, not Taplist.io.** Kevin floated
 Taplist.io ("taproom.io" in his message, no such product); the ruling was to
@@ -59,4 +74,4 @@ their phone, `/board/homer` for a TV.
 
 ## Permissions
 
-Logo and photos, granted for the spec build.
+Logo and photos, granted for the spec build and supplied by the owners since.

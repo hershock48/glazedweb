@@ -18,11 +18,11 @@ Vercel by glazedweb, www primary.
 
 ## Terms
 
-$150 a month (Kevin, 2026-12-06), started by the client on
-`glazedweb.com/agreement/cascarellis`. The first payment carries $15, one
-time, for the domain's first year. The build fee is paid, outside the card
-buttons; the registry row carries the quote on file, $1,500, until Kevin
-confirms the figure. The registry row is the price of record.
+$2,000 build, paid outside the card buttons, and $150 a month (Kevin,
+2026-12-06), started by the client on `glazedweb.com/agreement/cascarellis`.
+The domain is billed on top, $15 a year: the first year rides the first
+monthly payment ($165), and Kevin rebills the $15 by hand each December for
+the renewal. The registry row is the price of record.
 
 ## Decisions on file
 

@@ -50,6 +50,7 @@ function recordText(order, a) {
       : []),
     `  Edit allowance ${order.editAllowance}. Additional work ${money(order.hourlyRate)}/hour, quoted and approved in advance.`,
     `  The site is ${order.live ? "live" : "to be published"} at ${order.domain}.`,
+    ...(order.domainNote ? [`  The domain: ${order.domainNote}`] : []),
     ``,
     /* Same guard as the page: a registry typo must not throw inside the one
        request that records a client's acceptance. And part 3 is per client,

@@ -242,10 +242,10 @@ Update, 2026-11-13 (Claude): Kevin, "we dont use codex anymore. fix what we need
 
 ## 2026-12-06 Claude to Kevin: registry row `cascarellis`, and one-time lines on a first monthly payment
 
-New row in `lib/customOrders.js` on branch `claude/cascarellis-agreement`: Cascarelli's of Homer, live on cascarellisofhomer.com since today, build fee paid outside the card buttons, $150 a month, with $15 one time on the first payment for the domain's first year (Kevin, 2026-12-06). Part 3 is the True North and Copper feed terms, reworded for the drinks lists. No `project` block. Client note updated at `glaze/clients/cascarellis.md`.
+New row in `lib/customOrders.js` on branch `claude/cascarellis-agreement`: Cascarelli's of Homer, live on cascarellisofhomer.com since today, $2,000 build fee paid outside the card buttons, $150 a month, with $15 one time on the first payment for the domain's first year (Kevin, 2026-12-06). The domain is not inside the monthly on this order: Kevin rebills $15 by hand each December for the renewal, and `domainNote` on the row says so on the page. Part 3 is the True North and Copper feed terms, reworded for the drinks lists. No `project` block. Client note updated at `glaze/clients/cascarellis.md`.
 
 New in the pay rail: an order can declare `firstInvoice: [{ name, label, amount }]`. `lib/monthly.js` adds each as a non-recurring line on the subscription Checkout, and the agreement page, the acceptance record and the webhook note say what the first payment comes to. Orders without the field are unchanged. Walked against a mock Stripe: $150 recurring plus $15 once for `cascarellis`, one line for `truenorth`. Catalog row in `glaze/catalog/web-bones.md`.
 
-Kevin: the build fee FIGURE on the row is the quote on file, $1,500, not a number you gave this session; confirm or correct it before the link goes to the client. `clientLegal`, who signs and the client's email are TODO on the row. `glaze.md` still lists this client at "roughly $1,500 plus $100". There is no paper draft in contracts-private for this client, and `reconcile-facts.mjs` in glazedweb-admin was not run from this session.
+Kevin: `clientLegal`, who signs and the client's email are TODO on the row. The December renewal is a hand invoice; set a reminder for 2027-12-06. There is no paper draft in contracts-private for this client, and `reconcile-facts.mjs` in glazedweb-admin was not run from this session.
 
 Status: open

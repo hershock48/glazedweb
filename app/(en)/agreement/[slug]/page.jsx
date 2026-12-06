@@ -368,6 +368,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
                 <td>
                   {order.domain}. Yours, for the benefit of your business; transferred to any registrar account you name,
                   free, whenever you ask.
+                  {order.domainNote ? ` ${order.domainNote}` : ""}
                 </td>
               </tr>
             </tbody>

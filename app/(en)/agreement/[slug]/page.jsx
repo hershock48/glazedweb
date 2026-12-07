@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LogoDefs, Mark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { getCustomOrder, money, AGREEMENT_VERSION, PROVIDER } from "@/lib/customOrders";
+import { getCustomOrder, money, firstInvoicePhrase, firstPaymentTotal, AGREEMENT_VERSION, PROVIDER } from "@/lib/customOrders";
 import { monthlyStatus } from "@/lib/monthly";
 import { buildStatus, installments, partAmount, partFee, partWord } from "@/lib/buildfee";
 import CustomOrderAccept from "@/components/CustomOrderAccept";
@@ -103,6 +103,14 @@ export default async function CustomOrderPage({ params, searchParams }) {
     Party, whose build fee is paid in thirds after launch; Kevin, 2026-10-03).
   */
   const canStartMonthly = (buildPaid || order.monthlyFromLaunch === true) && order.live === true;
+  /*
+    One-time lines on the first monthly payment (Cascarelli's first year of the
+    domain, 2026-12-06). The card form shows the larger first amount, so the
+    page has to say it first, beside the button and again in the price table,
+    or the client meets $165 on a page that promised $150.
+  */
+  const firstExtras = firstInvoicePhrase(order);
+  const firstTotal = firstPaymentTotal(order);
   // Which row a ?pay= note belongs under: the build row for the build doors.
   const noteOnBuild = sp.what === "build" || sp.what === "both" || sp.what === "half" || sp.what === "part";
   /* A missing array is a typo in the registry, not a reason to 500 a legal
@@ -252,6 +260,9 @@ export default async function CustomOrderPage({ params, searchParams }) {
                   <span>
                     Not started yet. One card form, the same as any online checkout, and it runs month to month from
                     today. You will get a receipt each month, and you can stop it any time.
+                    {firstExtras
+                      ? ` The first payment is ${money(firstTotal)}, which is the first month plus ${firstExtras}. Every month after that is ${money(order.monthly)}.`
+                      : ""}
                     {status.unsure ? " (We could not reach Stripe to check just now; if you already started it, refresh in a minute.)" : ""}
                   </span>
                 )}
@@ -334,6 +345,9 @@ export default async function CustomOrderPage({ params, searchParams }) {
                       ? "starting the day the site is live on your domain; we send you the link then."
                       : "starting once the build fee is paid in full and the site is live on your domain; we send you the link then."}{" "}
                   {order.monthlyCovers} Month to month; thirty days&rsquo; notice ends it, and the site stays yours.
+                  {firstExtras
+                    ? ` The first payment also carries ${firstExtras}, so the first payment is ${money(firstTotal)} and every payment after it is ${money(order.monthly)}.`
+                    : ""}
                 </td>
               </tr>
               <tr>
@@ -354,6 +368,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
                 <td>
                   {order.domain}. Yours, for the benefit of your business; transferred to any registrar account you name,
                   free, whenever you ask.
+                  {order.domainNote ? ` ${order.domainNote}` : ""}
                 </td>
               </tr>
             </tbody>

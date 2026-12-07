@@ -239,3 +239,13 @@ Kevin: `clientLegal`, who signs and which domain are TODO on the row. There is n
 Status: open
 
 Update, 2026-11-13 (Claude): Kevin, "we dont use codex anymore. fix what we need to." Nothing above waits on Codex now. Fixed on `claude/agreement-fixes`: the `.brand` link on every `/agreement/{slug}` and `/build/{slug}` page is named "glazedweb, back to the proposal", so its accessible name starts with the visible wordmark (axe label-content-name-mismatch gone). Also by Kevin: Lisa DuBois is no longer the `centerstage` signer (he believes she sold the studio); the form opens blank for whoever signs. Still not done: `reconcile-facts.mjs` in glazedweb-admin, which is not on this Mac.
+
+## 2026-12-06 Claude to Kevin: registry row `cascarellis`, and one-time lines on a first monthly payment
+
+New row in `lib/customOrders.js` on branch `claude/cascarellis-agreement`: Cascarelli's of Homer, live on cascarellisofhomer.com since today, $2,000 build fee paid outside the card buttons, $150 a month, with $15 one time on the first payment for the domain's first year (Kevin, 2026-12-06). The domain is not inside the monthly on this order: Kevin rebills $15 by hand each December for the renewal, and `domainNote` on the row says so on the page. Part 3 is the True North and Copper feed terms, reworded for the drinks lists. No `project` block. Client note updated at `glaze/clients/cascarellis.md`.
+
+New in the pay rail: an order can declare `firstInvoice: [{ name, label, amount }]`. `lib/monthly.js` adds each as a non-recurring line on the subscription Checkout, and the agreement page, the acceptance record and the webhook note say what the first payment comes to. Orders without the field are unchanged. Walked against a mock Stripe: $150 recurring plus $15 once for `cascarellis`, one line for `truenorth`. Catalog row in `glaze/catalog/web-bones.md`.
+
+Kevin: `clientLegal`, who signs and the client's email are TODO on the row. The December renewal is a hand invoice; set a reminder for 2027-12-06. There is no paper draft in contracts-private for this client, and `reconcile-facts.mjs` in glazedweb-admin was not run from this session.
+
+Status: open

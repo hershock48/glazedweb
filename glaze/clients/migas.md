@@ -967,3 +967,24 @@ is summarised in the repo README under "The call of 2026-11-22".
   and a last-resort error page. pay-check 78 of 78.
 - Not checked: a real iPhone clip on a Windows machine, a real phone, and
   the live sites signed in after these deploys.
+
+## His answers of 2026-12-07
+
+- Kevin sent Jake the list of changes and asks. Jake answered five things:
+  an address for bookings (at his own domain, Microsoft 365, not on the site),
+  calls by scheduled video with cameras optional (Zoom "probably"), yes to
+  moving the site to mi-gas.net (he has his Squarespace account), no refunds
+  with a call movable any time the calendar is free, and the call notes still
+  to be worked out.
+- migas `68f2bfd`: the site, the emails and the invite say the call is by
+  video. `MIGAS_CALL_LINK` puts his meeting link in every confirmation, invite
+  and reminder, and never on a public page. The 24 hours' notice is gone, and
+  "calls are not refunded" is said before a booking is sent. Replies to the
+  site's emails reach his bookings address. Earlier the same week: his six
+  reviews as text (`676f342`), two of them on the consulting page (`68a9220`),
+  and the four Instagram tiles showing the posts' own pictures (`e8c48b1`).
+- mi-gas.net today: nameservers and site at Squarespace, no mail records.
+  His current site has a Shop and a Guides page that the move would end.
+- Still needed to launch: his meeting link and which service, a mailbox to
+  send from (Microsoft's plain SMTP ends by default at the end of December
+  2026), what happens to the shop, and the two DNS records on the day.

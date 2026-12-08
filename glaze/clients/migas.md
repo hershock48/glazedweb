@@ -1048,5 +1048,10 @@ is summarised in the repo README under "The call of 2026-11-22".
   under Kevin's glazedweb Google account, verified by a TXT record at
   Squarespace that has to stay. The sitemap was submitted and read, 4
   pages. Jake is not a user on it yet.
-- Still needed: his meeting link and which service, his calendar link, and
-  a longer admin PIN. `MIGAS_NOTIFY_TO` is set in Vercel.
+- His calendar, the same day: `MIGAS_BUSY_ICS_URL` is set, the public link
+  of the iCloud calendar named Home on his iPhone. He would not use his
+  work calendar (Teams meetings live there) because it goes if the job
+  does. `/admin` says connected with 0 busy times; nothing on it is
+  upcoming yet. Monthly and yearly repeats are not read.
+- Still needed: his meeting link and which service, and a longer admin
+  PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

@@ -1044,6 +1044,9 @@ is summarised in the repo README under "The call of 2026-11-22".
   reminder is on. The first value had a line break after it and failed the
   build (`INVALID_CRON_SECRET`); it was saved again clean. No reminder has
   been seen going out yet.
-- Still needed: his meeting link and which service, his calendar link, a
-  longer admin PIN, and the site added in Google Search Console.
-  `MIGAS_NOTIFY_TO` is set in Vercel.
+- Google Search Console, the same day: mi-gas.net is a Domain property
+  under Kevin's glazedweb Google account, verified by a TXT record at
+  Squarespace that has to stay. The sitemap was submitted and read, 4
+  pages. Jake is not a user on it yet.
+- Still needed: his meeting link and which service, his calendar link, and
+  a longer admin PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

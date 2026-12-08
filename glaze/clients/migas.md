@@ -222,7 +222,8 @@ step 1 of "What happens next", the closing band).
   try-it intro promises. Add one the day both are on.
 - **Agreement** `glazedweb.com/agreement/migas`: $1,000 build (Kevin,
   2026-09-16, down from $3,500; the letter's revision line says so), $150 a month
-  (Kevin, 2026-09-10, up from the letter's $99),
+  (Kevin, 2026-09-10, up from the letter's $99; **$100 a month since
+  2026-12-08**, see "Live at mi-gas.net"),
   edit allowance 2 hours and $125 an hour (house numbers, unconfirmed). Part 3
   covers the mailbox login, the private calendar address, what a grower sends
   through the intake, his hours document, no card taken, and no legal advice on
@@ -1020,6 +1021,25 @@ is summarised in the repo README under "The call of 2026-11-22".
   afterward. Not checked: whether Jake's copies reached his inbox or his
   spam folder. He has two emails from that day to look for, the admin test
   and the TEST booking notice.
+- **Money, the same day.** Jake paid the $1,000 build fee by card on the
+  agreement page; Stripe is the record, and `buildFeePaid` stays false in
+  the registry because the page reads Stripe. The monthly is **$100**
+  (Kevin, 2026-12-08, down from $150). The row in `lib/customOrders.js` is
+  `live: true`, which is what shows "Start the monthly plan" on
+  `glazedweb.com/agreement/migas`. That page is the link to send him.
+- Exhibit A is marked revised 2026-12-08. Part 3 said the mail left
+  through a mailbox he owns and that the site kept no record of a booking.
+  It now says the mail goes out as `bookings@mi-gas.net` through Resend on
+  our account, and that a booking's name, email, phone, session and time
+  are saved in the project's storage. The project page's links point at
+  mi-gas.net and the mailbox is off its needs list.
+- Not changed: the sentence in Part 3 that two visitors can take the same
+  slot in the same minute. The site has checked for that since November,
+  so the page is more cautious than the site. The registry still says the
+  agreement is not accepted; nothing on the pay button waits for that.
+- The paper draft in `contracts-private` has the new monthly in its
+  generator. The .docx and .pdf were not regenerated and still say $150,
+  and the draft has been behind the registry on scope since November.
 - Still needed: his meeting link and which service, `CRON_SECRET` for the
   reminder, a longer admin PIN, and the site added in Google Search Console.
   `MIGAS_NOTIFY_TO` is set in Vercel.

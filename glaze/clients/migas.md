@@ -1007,9 +1007,19 @@ is summarised in the repo README under "The call of 2026-11-22".
   for was cut off. The guide videos and PDFs are still inside the
   Squarespace site and go when that website plan is cancelled, so he should
   download them first.
-- Checked after: 59 of 59 on the live addresses. Not checked: a booking on
-  the live address, and Google's view of it.
-- Still needed: a mailbox to send from (until then a booking shows in
-  `/admin` and no email goes out), his meeting link and which service,
-  `CRON_SECRET` for the reminder, one real test booking, and the site added
-  in Google Search Console. `MIGAS_NOTIFY_TO` is set in Vercel.
+- Checked after: 59 of 59 on the live addresses. Not checked: Google's view
+  of it.
+- Mail went on the same day. The site sends through Resend as
+  `MI Gas <bookings@mi-gas.net>`, on Kevin's Resend account (free plan),
+  with four DNS records added at Squarespace. Nothing receives mail at that
+  address; replies go to the address his bookings land at. The migas README
+  has the records and the Vercel settings.
+- One test booking went through the live form, marked TEST, reference
+  MG-AA45E7. Resend's log shows the grower's confirmation and Jake's notice
+  both delivered with the invite attached. It was removed from `/admin`
+  afterward. Not checked: whether Jake's copies reached his inbox or his
+  spam folder. He has two emails from that day to look for, the admin test
+  and the TEST booking notice.
+- Still needed: his meeting link and which service, `CRON_SECRET` for the
+  reminder, a longer admin PIN, and the site added in Google Search Console.
+  `MIGAS_NOTIFY_TO` is set in Vercel.

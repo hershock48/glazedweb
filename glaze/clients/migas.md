@@ -1,7 +1,8 @@
 # MI Gas
 
-**Repo** `migas`, **not** `mi-gas` · **Client's domain** mi-gas.net ·
-**Build host** migas.glazedweb.com
+**Repo** `migas`, **not** `mi-gas` · **Live at** https://mi-gas.net since
+2026-12-08 · **Old build host** migas.glazedweb.com, which now sends every
+page to mi-gas.net
 
 ## What they are
 
@@ -988,3 +989,27 @@ is summarised in the repo README under "The call of 2026-11-22".
 - Still needed to launch: his meeting link and which service, a mailbox to
   send from (Microsoft's plain SMTP ends by default at the end of December
   2026), what happens to the shop, and the two DNS records on the day.
+
+## Live at mi-gas.net (2026-12-08)
+
+- Jake invited Kevin to the Squarespace account that holds the domain. The
+  DNS was changed there the same day: two A records for the apex and a `www`
+  CNAME, the three Vercel gave, in place of the preset called "Squarespace
+  Defaults". The migas README has the values and how to go back. The domain
+  stays registered at Squarespace and has to keep renewing.
+- migas `449a5a6`: `SITE.url` is mi-gas.net, the noindex is off, each page
+  has its own canonical address, there is a sitemap, and the August proposal
+  and the `/demo` split are out of the repo. His old Squarespace addresses
+  go to the pages that replaced them.
+- Checked before the move: every product in his old Shop was marked sold
+  out with no orders, and his guide store ($200 a guide) had two orders
+  ever, both $0 tests of his own from December 2023. Nothing a customer paid
+  for was cut off. The guide videos and PDFs are still inside the
+  Squarespace site and go when that website plan is cancelled, so he should
+  download them first.
+- Checked after: 59 of 59 on the live addresses. Not checked: a booking on
+  the live address, and Google's view of it.
+- Still needed: a mailbox to send from (until then a booking shows in
+  `/admin` and no email goes out), his meeting link and which service,
+  `CRON_SECRET` for the reminder, one real test booking, and the site added
+  in Google Search Console. `MIGAS_NOTIFY_TO` is set in Vercel.

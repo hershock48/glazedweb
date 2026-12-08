@@ -1040,6 +1040,10 @@ is summarised in the repo README under "The call of 2026-11-22".
 - The paper draft in `contracts-private` has the new monthly in its
   generator. The .docx and .pdf were not regenerated and still say $150,
   and the draft has been behind the registry on scope since November.
-- Still needed: his meeting link and which service, `CRON_SECRET` for the
-  reminder, a longer admin PIN, and the site added in Google Search Console.
+- `CRON_SECRET` went in the same day and `/admin` says the day-before
+  reminder is on. The first value had a line break after it and failed the
+  build (`INVALID_CRON_SECRET`); it was saved again clean. No reminder has
+  been seen going out yet.
+- Still needed: his meeting link and which service, his calendar link, a
+  longer admin PIN, and the site added in Google Search Console.
   `MIGAS_NOTIFY_TO` is set in Vercel.

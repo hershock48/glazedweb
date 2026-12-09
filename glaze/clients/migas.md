@@ -1053,5 +1053,11 @@ is summarised in the repo README under "The call of 2026-11-22".
   work calendar (Teams meetings live there) because it goes if the job
   does. `/admin` says connected with 0 busy times; nothing on it is
   upcoming yet. Monthly and yearly repeats are not read.
+- 2026-12-09: Jake put a test event on that calendar, Friday Dec 11 from 12
+  to 1. `/admin` counted one busy time and the booking page dropped 12:00
+  and 12:30 for that day (migas `96dbb4b` also fixes "1 busy time are").
+- Same day he said he never saw the two test emails. Resend still shows
+  both delivered with no bounce. His bookings address is on Microsoft 365,
+  so Junk Email or quarantine is the likely place. Not found yet.
 - Still needed: his meeting link and which service, and a longer admin
   PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

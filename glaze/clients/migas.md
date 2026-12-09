@@ -1059,5 +1059,13 @@ is summarised in the repo README under "The call of 2026-11-22".
 - Same day he said he never saw the two test emails. Resend still shows
   both delivered with no bounce. His bookings address is on Microsoft 365,
   so Junk Email or quarantine is the likely place. Not found yet.
+- 2026-12-09, his texts: he would rather start the monthly once it is
+  "fully launched", meaning card payment proven and an AI note-taker. He
+  picked Stripe and Otter, and Kevin agreed. He was told Stripe's list names
+  cultivation information as prohibited, so the account may be closed and
+  the site would go back to invoices. His own Stripe account, Kevin added as
+  a Developer. Otter joins Zoom, Meet or Teams only, so that picks his
+  meeting service. The consulting page now says calls are recorded by Otter
+  (migas `92f2504`). When the monthly starts is Kevin's call, not settled.
 - Still needed: his meeting link and which service, and a longer admin
   PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

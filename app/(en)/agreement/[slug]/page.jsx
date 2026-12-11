@@ -4,7 +4,7 @@ import { LogoDefs, Mark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { getCustomOrder, money, AGREEMENT_VERSION, PROVIDER } from "@/lib/customOrders";
 import { monthlyStatus } from "@/lib/monthly";
-import { buildStatus, installments, partAmount, partFee, partWord } from "@/lib/buildfee";
+import { buildStatus, installments, paidHow, partAmount, partFee, partWord } from "@/lib/buildfee";
 import CustomOrderAccept from "@/components/CustomOrderAccept";
 
 /**
@@ -91,6 +91,13 @@ export default async function CustomOrderPage({ params, searchParams }) {
   const schedule = order.schedule || "half to start and half at launch";
   const firstLabel = n === 2 ? `Pay half now, ${money(each)}` : `Pay the first ${word}, ${money(each)}`;
   const nextLabel = n === 2 ? `Pay the balance, ${money(nextDue)}, at launch` : build.remaining > nextDue ? `Pay the next ${word}, ${money(nextDue)}` : `Pay the last ${word}, ${money(nextDue)}`;
+  // How and when the money so far came in: " by card on May 2, 2026", " by
+  // check on ...", or just " on ..." when it came both ways (lib/buildfee
+  // counts checks entered by hand alongside card payments).
+  const howWhen = build.when ? `${paidHow(build.how) ? ` ${paidHow(build.how)}` : ""} on ${niceDate(build.when)}` : "";
+  // A part paid outside Stripe on a deployment with no Stripe key: there is
+  // no card door to offer, so the balance is invoiced.
+  const cardOff = build.mode === "off";
   /*
     The monthly does not start until the build is paid in full AND the site
     is live on their domain (Kevin, 9 Sep 2026: "that should probably start
@@ -186,14 +193,13 @@ export default async function CustomOrderPage({ params, searchParams }) {
                   <span>None on this order. The site is yours: code, content, and accounts.</span>
                 ) : buildPaid ? (
                   <span>
-                    Paid in full{build.how === "card" && build.when ? ` by card on ${niceDate(build.when)}` : ""}. The site is
-                    yours: code, content, and accounts.
+                    Paid in full{paidHow(build.how) ? howWhen : ""}. The site is yours: code, content, and accounts.
                   </span>
                 ) : buildHalf ? (
                   <span>
                     {n === 2
-                      ? `Half paid, ${money(build.paid)} by card on ${niceDate(build.when)}. The balance, ${money(build.remaining)}, is due at launch, from the same button below whenever you are ready.`
-                      : `${money(build.paid)} paid so far (${build.count} of ${n}), the last on ${niceDate(build.when)}. ${money(build.remaining)} to come, ${schedule}; the next ${word} is the button below.`}
+                      ? `Half paid, ${money(build.paid)}${howWhen}. The balance, ${money(build.remaining)}, is due at launch${cardOff ? "; we invoice it." : ", from the same button below whenever you are ready."}`
+                      : `${money(build.paid)} paid so far (${build.count} of ${n}), the last on ${niceDate(build.when)}. ${money(build.remaining)} to come, ${schedule}; ${cardOff ? "we invoice each one." : `the next ${word} is the button below.`}`}
                   </span>
                 ) : build.state === "off" ? (
                   <span>Due on acceptance. We invoice it, {schedule}; nothing is owed until the invoice arrives.</span>
@@ -206,11 +212,13 @@ export default async function CustomOrderPage({ params, searchParams }) {
                   </span>
                 )}
                 {buildHalf ? (
-                  <span className="agr-btns">
-                    <a className="btn" href={halfHref}>
-                      {nextLabel}
-                    </a>
-                  </span>
+                  cardOff ? null : (
+                    <span className="agr-btns">
+                      <a className="btn" href={halfHref}>
+                        {nextLabel}
+                      </a>
+                    </span>
+                  )
                 ) : !buildPaid && build.state !== "off" ? (
                   <span className="agr-btns">
                     <a className="btn" href={halfHref}>

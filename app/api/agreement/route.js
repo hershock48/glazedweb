@@ -2,6 +2,7 @@ import { getCustomOrder, money, AGREEMENT_VERSION, AGREEMENT_URL, AGREEMENT_PDF,
 import { record, EVENTS } from "@/lib/analytics";
 import { ORDER_TO } from "@/lib/contact";
 import { stripeMode } from "@/lib/stripe";
+import { offlineParts, paidHow } from "@/lib/buildfee";
 
 /**
  * Where a Custom Order acceptance lands. Clickwrap, the same mechanism as
@@ -21,6 +22,18 @@ export const dynamic = "force-dynamic";
 
 const FROM = process.env.ORDER_FROM_EMAIL || "orders@glazedweb.com";
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Part of the build fee paid outside Stripe before acceptance (lib/buildfee.js,
+ *  offlineParts), so the signed record says what is already paid and what is owed. */
+function offlineNote(order) {
+  const parts = offlineParts(order);
+  if (!parts.length) return "";
+  const paid = parts.reduce((sum, p) => sum + p.amount, 0);
+  const each = parts.map((p) => `${money(p.amount)} ${paidHow(p.how) || "paid"} on ${p.when.slice(0, 10)}`).join(", ");
+  return paid >= order.buildFee
+    ? `, paid in full before acceptance (${each}); nothing further owed on it`
+    : `, ${money(paid)} of it paid before acceptance (${each}); ${money(order.buildFee - paid)} still owed`;
+}
 
 function recordText(order, a) {
   return [
@@ -42,7 +55,7 @@ function recordText(order, a) {
     ``,
     order.buildFee === 0
       ? `  Build fee: none. The site was built and launched at no charge; nothing is owed on it.`
-      : `  Build fee ${money(order.buildFee)}${order.buildFeePaid ? ", paid in full before acceptance; nothing further owed on it" : order.installments > 2 ? `, in ${order.installments} payments of ${money(Math.round(order.buildFee / order.installments))}: ${order.schedule || ""}` : ""}.`,
+      : `  Build fee ${money(order.buildFee)}${order.buildFeePaid ? ", paid in full before acceptance; nothing further owed on it" : offlineNote(order)}${!order.buildFeePaid && order.installments > 2 ? `, in ${order.installments} payments of ${money(Math.round(order.buildFee / order.installments))}: ${order.schedule || ""}` : ""}.`,
     `  Monthly service fee ${money(order.monthly)}, month to month, ${order.monthlyFromLaunch ? "from the day the site is live on the client's domain, " : ""}started by the client on glazedweb.com.`,
     `  Edit allowance ${order.editAllowance}. Additional work ${money(order.hourlyRate)}/hour, quoted and approved in advance.`,
     `  The site is ${order.live ? "live" : "to be published"} at ${order.domain}.`,

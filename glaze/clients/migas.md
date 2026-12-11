@@ -1,7 +1,8 @@
 # MI Gas
 
-**Repo** `migas`, **not** `mi-gas` · **Client's domain** mi-gas.net ·
-**Build host** migas.glazedweb.com
+**Repo** `migas`, **not** `mi-gas` · **Live at** https://mi-gas.net since
+2026-12-08 · **Old build host** migas.glazedweb.com, which now sends every
+page to mi-gas.net
 
 ## What they are
 
@@ -221,7 +222,8 @@ step 1 of "What happens next", the closing band).
   try-it intro promises. Add one the day both are on.
 - **Agreement** `glazedweb.com/agreement/migas`: $1,000 build (Kevin,
   2026-09-16, down from $3,500; the letter's revision line says so), $150 a month
-  (Kevin, 2026-09-10, up from the letter's $99),
+  (Kevin, 2026-09-10, up from the letter's $99; **$100 a month since
+  2026-12-08**, see "Live at mi-gas.net"),
   edit allowance 2 hours and $125 an hour (house numbers, unconfirmed). Part 3
   covers the mailbox login, the private calendar address, what a grower sends
   through the intake, his hours document, no card taken, and no legal advice on
@@ -967,3 +969,103 @@ is summarised in the repo README under "The call of 2026-11-22".
   and a last-resort error page. pay-check 78 of 78.
 - Not checked: a real iPhone clip on a Windows machine, a real phone, and
   the live sites signed in after these deploys.
+
+## His answers of 2026-12-07
+
+- Kevin sent Jake the list of changes and asks. Jake answered five things:
+  an address for bookings (at his own domain, Microsoft 365, not on the site),
+  calls by scheduled video with cameras optional (Zoom "probably"), yes to
+  moving the site to mi-gas.net (he has his Squarespace account), no refunds
+  with a call movable any time the calendar is free, and the call notes still
+  to be worked out.
+- migas `68f2bfd`: the site, the emails and the invite say the call is by
+  video. `MIGAS_CALL_LINK` puts his meeting link in every confirmation, invite
+  and reminder, and never on a public page. The 24 hours' notice is gone, and
+  "calls are not refunded" is said before a booking is sent. Replies to the
+  site's emails reach his bookings address. Earlier the same week: his six
+  reviews as text (`676f342`), two of them on the consulting page (`68a9220`),
+  and the four Instagram tiles showing the posts' own pictures (`e8c48b1`).
+- mi-gas.net today: nameservers and site at Squarespace, no mail records.
+  His current site has a Shop and a Guides page that the move would end.
+- Still needed to launch: his meeting link and which service, a mailbox to
+  send from (Microsoft's plain SMTP ends by default at the end of December
+  2026), what happens to the shop, and the two DNS records on the day.
+
+## Live at mi-gas.net (2026-12-08)
+
+- Jake invited Kevin to the Squarespace account that holds the domain. The
+  DNS was changed there the same day: two A records for the apex and a `www`
+  CNAME, the three Vercel gave, in place of the preset called "Squarespace
+  Defaults". The migas README has the values and how to go back. The domain
+  stays registered at Squarespace and has to keep renewing.
+- migas `449a5a6`: `SITE.url` is mi-gas.net, the noindex is off, each page
+  has its own canonical address, there is a sitemap, and the August proposal
+  and the `/demo` split are out of the repo. His old Squarespace addresses
+  go to the pages that replaced them.
+- Checked before the move: every product in his old Shop was marked sold
+  out with no orders, and his guide store ($200 a guide) had two orders
+  ever, both $0 tests of his own from December 2023. Nothing a customer paid
+  for was cut off. The guide videos and PDFs are still inside the
+  Squarespace site and go when that website plan is cancelled, so he should
+  download them first.
+- Checked after: 59 of 59 on the live addresses. Not checked: Google's view
+  of it.
+- Mail went on the same day. The site sends through Resend as
+  `MI Gas <bookings@mi-gas.net>`, on Kevin's Resend account (free plan),
+  with four DNS records added at Squarespace. Nothing receives mail at that
+  address; replies go to the address his bookings land at. The migas README
+  has the records and the Vercel settings.
+- One test booking went through the live form, marked TEST, reference
+  MG-AA45E7. Resend's log shows the grower's confirmation and Jake's notice
+  both delivered with the invite attached. It was removed from `/admin`
+  afterward. Not checked: whether Jake's copies reached his inbox or his
+  spam folder. He has two emails from that day to look for, the admin test
+  and the TEST booking notice.
+- **Money, the same day.** Jake paid the $1,000 build fee by card on the
+  agreement page; Stripe is the record, and `buildFeePaid` stays false in
+  the registry because the page reads Stripe. The monthly is **$100**
+  (Kevin, 2026-12-08, down from $150). The row in `lib/customOrders.js` is
+  `live: true`, which is what shows "Start the monthly plan" on
+  `glazedweb.com/agreement/migas`. That page is the link to send him.
+- Exhibit A is marked revised 2026-12-08. Part 3 said the mail left
+  through a mailbox he owns and that the site kept no record of a booking.
+  It now says the mail goes out as `bookings@mi-gas.net` through Resend on
+  our account, and that a booking's name, email, phone, session and time
+  are saved in the project's storage. The project page's links point at
+  mi-gas.net and the mailbox is off its needs list.
+- Not changed: the sentence in Part 3 that two visitors can take the same
+  slot in the same minute. The site has checked for that since November,
+  so the page is more cautious than the site. The registry still says the
+  agreement is not accepted; nothing on the pay button waits for that.
+- The paper draft in `contracts-private` has the new monthly in its
+  generator. The .docx and .pdf were not regenerated and still say $150,
+  and the draft has been behind the registry on scope since November.
+- `CRON_SECRET` went in the same day and `/admin` says the day-before
+  reminder is on. The first value had a line break after it and failed the
+  build (`INVALID_CRON_SECRET`); it was saved again clean. No reminder has
+  been seen going out yet.
+- Google Search Console, the same day: mi-gas.net is a Domain property
+  under Kevin's glazedweb Google account, verified by a TXT record at
+  Squarespace that has to stay. The sitemap was submitted and read, 4
+  pages. Jake is not a user on it yet.
+- His calendar, the same day: `MIGAS_BUSY_ICS_URL` is set, the public link
+  of the iCloud calendar named Home on his iPhone. He would not use his
+  work calendar (Teams meetings live there) because it goes if the job
+  does. `/admin` says connected with 0 busy times; nothing on it is
+  upcoming yet. Monthly and yearly repeats are not read.
+- 2026-12-09: Jake put a test event on that calendar, Friday Dec 11 from 12
+  to 1. `/admin` counted one busy time and the booking page dropped 12:00
+  and 12:30 for that day (migas `96dbb4b` also fixes "1 busy time are").
+- Same day he said he never saw the two test emails. Resend still shows
+  both delivered with no bounce. His bookings address is on Microsoft 365,
+  so Junk Email or quarantine is the likely place. Not found yet.
+- 2026-12-09, his texts: he would rather start the monthly once it is
+  "fully launched", meaning card payment proven and an AI note-taker. He
+  picked Stripe and Otter, and Kevin agreed. He was told Stripe's list names
+  cultivation information as prohibited, so the account may be closed and
+  the site would go back to invoices. His own Stripe account, Kevin added as
+  a Developer. Otter joins Zoom, Meet or Teams only, so that picks his
+  meeting service. The consulting page now says calls are recorded by Otter
+  (migas `92f2504`). When the monthly starts is Kevin's call, not settled.
+- Still needed: his meeting link and which service, and a longer admin
+  PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

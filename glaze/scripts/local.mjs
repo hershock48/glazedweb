@@ -697,8 +697,12 @@ function tryUpdate({ quiet = false } = {}) {
       return { updated: false, changed: [] };
     }
     gitIn(SOURCE, ["reset", "-q", "--hard", "FETCH_HEAD"]);
-    const changed = gitIn(SOURCE, ["diff", "--name-only", old, now, "--", "glaze", "lib"]).stdout.trim().split("\n").filter(Boolean);
-    console.log(`Updated the kit from the latest merged work on ${got}: ${changed.length} file${changed.length === 1 ? "" : "s"} changed.`);
+    // Every file, not only glaze/ and lib/: the sparse copy also holds the top-level
+    // files, glaze.md among them, and the first live update reported "0 files" when
+    // glaze.md was the change.
+    const changed = gitIn(SOURCE, ["diff", "--name-only", old, now]).stdout.trim().split("\n").filter(Boolean);
+    const where = got === "main" ? "the latest merged work" : `branch ${got}, not merged yet`;
+    console.log(`Updated the kit from GitHub (${where}): ${changed.length} file${changed.length === 1 ? "" : "s"} changed.`);
     if (!quiet) for (const c of changed.slice(0, 15)) console.log(`  ${c}`);
   }
   // Pack with the copy's own code, which may be newer than the code running now.

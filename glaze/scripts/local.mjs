@@ -395,7 +395,8 @@ function check(file, cardName) {
   try {
     report = JSON.parse(r.stdout);
   } catch {
-    return { hard: 0, check: 0, lines: [`(checker did not run: ${(r.stderr || "").trim().slice(0, 200)})`] };
+    // `failed` keeps a draft nobody checked from printing as "0 hard" (review on PR #52).
+    return { hard: 0, check: 0, failed: true, lines: [`(checker did not run: ${(r.stderr || "").trim().slice(0, 200)})`] };
   }
   let hard = 0, chk = 0;
   const lines = [];
@@ -478,7 +479,12 @@ async function cmdRun() {
 
   const system = systemFor(name);
   const user = `Today's date: ${today()}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(none given: use placeholders for every fact)"}${notes}\n\nTASK:\n${task}`;
-  const promptTokens = tokens(system) + tokens(user);
+  const images = (opt("image", "") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (images.length && !card.vision) die(`The ${name} card does not read images. Use: run review --image ...`);
+  // A screenshot takes room too. The real count only comes back with the answer, so
+  // each one is counted at a figure on the high side (review on PR #52).
+  const IMAGE_TOKENS = 1500;
+  const promptTokens = tokens(system) + tokens(user) + images.length * IMAGE_TOKENS;
   // The card's reserve is the answer length it wants on the 32K writer. An 8K model
   // asked for the same job gets a smaller ceiling rather than a refusal: 45% of its
   // memory still holds a full page of copy.
@@ -494,6 +500,7 @@ async function cmdRun() {
       `brief+card+lessons ~${tokens(system)}`,
       ...facts.map((f) => `${f.split("\n")[0]} ~${tokens(f)}`),
       ...(notes ? [`Claude's notes ~${tokens(notes)}`] : []),
+      ...(images.length ? [`${images.length} image${images.length === 1 ? "" : "s"} ~${images.length * IMAGE_TOKENS}`] : []),
       `task ~${tokens(task)}`,
     ];
     die(
@@ -503,8 +510,6 @@ async function cmdRun() {
   }
   const room = m.ctx - promptTokens;
 
-  const images = (opt("image", "") || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (images.length && !card.vision) die(`The ${name} card does not read images. Use: run review --image ...`);
   const userContent = images.length
     ? [
         { type: "text", text: user },
@@ -538,8 +543,9 @@ async function cmdRun() {
 
   let final = first.text;
   if (card.prose) {
+    const tally = (r) => (r.failed ? "DID NOT RUN, so this draft is unchecked" : `${r.hard} hard, ${r.check} to read`);
     let c = check(outFile, name);
-    console.log(`  checker: ${c.hard} hard, ${c.check} to read`);
+    console.log(`  checker: ${tally(c)}`);
     // One rewrite pass when the draft trips a hard rule or carries a habit (three or
     // more check hits). A second only if hard hits survive the first: past that the
     // model is rewording, not fixing, and Kevin's read is the better use of time.
@@ -566,9 +572,10 @@ async function cmdRun() {
       final = ed.text;
       fs.writeFileSync(outFile, final + "\n");
       c = check(outFile, name);
-      console.log(`  checker after pass ${pass}: ${c.hard} hard, ${c.check} to read`);
+      console.log(`  checker after pass ${pass}: ${tally(c)}`);
     }
-    if (c.lines.length) {
+    if (c.failed) console.log(`   ${c.lines[0]}\n   Check it by hand: node glaze/scripts/local.mjs check "${outFile}"`);
+    else if (c.lines.length) {
       console.log("  still flagged (read each in context and decide):");
       for (const l of c.lines.slice(0, 12)) console.log("   " + l);
       if (c.lines.length > 12) console.log(`    (+${c.lines.length - 12} more: node glaze/scripts/local.mjs check "${outFile}")`);
@@ -650,6 +657,17 @@ async function cmdPack() {
 const gitIn = (cwd, args, timeout = 120000) => spawnSync("git", args, { cwd, encoding: "utf8", timeout, windowsHide: true });
 const staleHours = () => (fs.existsSync(STAMP) ? (Date.now() - fs.statSync(STAMP).mtimeMs) / 3600000 : Infinity);
 const kitDate = () => (fs.existsSync(path.join(SOURCE, ".git")) ? gitIn(SOURCE, ["log", "-1", "--format=%cs"]).stdout.trim() : "never");
+/** Note a refresh try, after it happened. One that reached GitHub holds for six hours.
+ *  One that did not holds for fifteen minutes, so a kit that started offline picks
+ *  up the new rules soon after the connection is back (review on PR #52). */
+function stamp(reached) {
+  fs.mkdirSync(OUT_ROOT, { recursive: true });
+  fs.writeFileSync(STAMP, `${new Date().toISOString()}${reached ? "" : " no connection"}\n`);
+  if (!reached) {
+    const t = new Date(Date.now() - (6 * 60 - 15) * 60000);
+    fs.utimesSync(STAMP, t, t);
+  }
+}
 
 /** Bring the kit's own copy up to the latest merged rules and re-pack. The copy is a
  *  shallow, sparse clone (glaze/ and lib/ only, about 3 MB with git), made on first
@@ -664,9 +682,10 @@ const kitDate = () => (fs.existsSync(path.join(SOURCE, ".git")) ? gitIn(SOURCE, 
 function tryUpdate({ quiet = false } = {}) {
   const say = (s) => quiet || console.log(s);
   fs.mkdirSync(OUT_ROOT, { recursive: true });
-  fs.writeFileSync(STAMP, new Date().toISOString() + "\n");
   const t = quiet ? 15000 : 180000;
   const asked = opt("branch");
+  // The name goes to git as an argument, so it has to read as a branch and nothing else.
+  if (asked && !/^[A-Za-z0-9][\w./-]*$/.test(asked)) die(`"${asked}" is not a branch name.`);
 
   if (!fs.existsSync(path.join(SOURCE, ".git"))) {
     say(`Making the kit's own copy of the rules in ${SOURCE} ...`);
@@ -675,12 +694,16 @@ function tryUpdate({ quiet = false } = {}) {
       timeout: 180000,
       windowsHide: true,
     });
-    if (r.status !== 0) {
+    // The files themselves come down during sparse-checkout, so that step can lose the
+    // connection too. A copy that is not whole is removed, never left half made.
+    const sc = r.status === 0 ? gitIn(SOURCE, ["sparse-checkout", "set", "glaze", "lib"]) : r;
+    if (r.status !== 0 || sc.status !== 0) {
       fs.rmSync(SOURCE, { recursive: true, force: true });
+      stamp(false);
       if (quiet) return { offline: true };
-      die(`Could not copy the rules from GitHub. Is the internet on?\n${(r.stderr || "").trim()}`);
+      die(`Could not copy the rules from GitHub. Is the internet on?\n${(sc.stderr || "").trim()}`);
     }
-    gitIn(SOURCE, ["sparse-checkout", "set", "glaze", "lib"]);
+    stamp(true);
     if (!fs.existsSync(path.join(SOURCE, "glaze", "scripts", "local.mjs"))) {
       fs.rmSync(SOURCE, { recursive: true, force: true });
       die(`${asked || "main"} does not have the local kit yet. Merge its pull request first, or name the branch: update --branch <branch>`);
@@ -710,6 +733,7 @@ function tryUpdate({ quiet = false } = {}) {
         break;
       }
     }
+    stamp(reached);
     if (!got) {
       if (!reached) {
         if (quiet) return { offline: true };
@@ -725,7 +749,15 @@ function tryUpdate({ quiet = false } = {}) {
       say(`The kit is current (${got}, latest change ${kitDate()}).`);
       return { updated: false, changed: [] };
     }
-    gitIn(SOURCE, ["reset", "-q", "--hard", "FETCH_HEAD"]);
+    // This copy holds no file contents until they are needed, so the reset downloads
+    // the changed files. If the connection drops partway, go back to the commit that
+    // is whole on disk and say so, never report a half-made update as done.
+    if (gitIn(SOURCE, ["reset", "-q", "--hard", "FETCH_HEAD"]).status !== 0) {
+      gitIn(SOURCE, ["reset", "-q", "--hard", old]);
+      stamp(false);
+      if (quiet) return { offline: true };
+      die(`The connection dropped while the new files were coming down. The kit stays as of ${kitDate()}.`);
+    }
     // Every file, not only glaze/ and lib/: the sparse copy also holds the top-level
     // files, glaze.md among them, and the first live update reported "0 files" when
     // glaze.md was the change.
@@ -776,7 +808,9 @@ async function cmdDoctor() {
   // cannot build offline; plain HTML folders (pitches, demos) need nothing.
   const home = PROJECTS;
   const ready = [], stuck = [];
-  for (const d of fs.readdirSync(home, { withFileTypes: true })) {
+  const haveHome = fs.existsSync(home);
+  if (!haveHome) console.log(`${ok(false)}no projects folder at ${home} (set GLAZED_PROJECTS to the folder that holds the site projects)`);
+  for (const d of haveHome ? fs.readdirSync(home, { withFileTypes: true }) : []) {
     if (!d.isDirectory() || d.name.startsWith("_") || d.name.startsWith(".")) continue;
     const pj = path.join(home, d.name, "package.json");
     if (!fs.existsSync(pj)) continue;
@@ -788,7 +822,7 @@ async function cmdDoctor() {
     if (!deps.next && !deps.vite && !deps.react) continue;
     (fs.existsSync(path.join(home, d.name, "node_modules")) ? ready : stuck).push(d.name);
   }
-  console.log(`${ok(!stuck.length)}${ready.length} site projects can build offline`);
+  if (haveHome) console.log(`${ok(!stuck.length)}${ready.length} site projects can build offline`);
   if (stuck.length) console.log(`         ${stuck.length} cannot until \`npm install\` runs in each while online: ${stuck.join(", ")}`);
 
   const packed = path.join(OUT_ROOT, "PACKED.txt");

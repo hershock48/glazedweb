@@ -102,6 +102,12 @@ you: who to name, what is settled, what not to say. The notes are long, so
 the job moves to gpt-oss, and they are internal, so read the draft for
 anything that should not go out.
 
+**What runs on your computer.** The kit runs code from your own glazedweb
+repo on GitHub, the same code every Claude session works from. The refresh
+it does on its own takes only what has been merged into main, and only from
+that one repo. A branch that is not merged comes down only when someone runs
+`glazed update --branch` by hand.
+
 **Why not train the models on our conversations?** Three reasons. Your
 graphics card cannot train a model this size well. A rule trained in stays
 in after you change your mind, where a lesson is one line to edit. And

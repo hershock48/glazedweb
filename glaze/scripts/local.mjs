@@ -178,8 +178,23 @@ async function menuPrices() {
     `- The Original (one page): $${u.original.build} build, $${u.original.monthly} a month.`,
     `- The Baker's Dozen (up to six pages, ordering or booking): $${u.dozen.build.toLocaleString("en-US")} build, $${u.dozen.monthly} a month.`,
     `- Custom Order: quoted by Kevin. Never put a number on it yourself.`,
-    `- Online ordering: no percentage commission; a flat 99-cent order fee paid by the customer, named before they pay.`,
+    `- Online ordering: ${orderFeeSentence()}`,
   ].join("\n");
+}
+
+/** The order fee has no line in lib/pricing.js; its home is the bold ruling under
+ *  "How the order fee is worded in public" in glaze/standards.md (Kevin, 2026-09-01).
+ *  Read from there so a change to the ruling reaches the kit, instead of a typed copy
+ *  going stale (review on PR #52). If the heading moves, the job gets a placeholder,
+ *  never a remembered fee. */
+function orderFeeSentence() {
+  const p = path.join(REPO, "glaze", "standards.md");
+  const sec = fs.existsSync(p) ? (read(p).split(/\n## How the order fee is worded in public\s*\n/)[1] || "") : "";
+  const bold = (sec.split(/\n## /)[0].match(/\*\*([\s\S]+?)\*\*/) || [])[1];
+  const ruling = bold && bold.replace(/\s+/g, " ").match(/no percentage commission[^.]*\./i);
+  if (ruling) return ruling[0].charAt(0).toUpperCase() + ruling[0].slice(1);
+  console.log('Note: the order fee ruling was not found under "How the order fee is worded in public" in glaze/standards.md.');
+  return "[PLACEHOLDER: the order fee, from Kevin]";
 }
 
 /** A client file, durable sections only. Client files also carry dated audit logs and
@@ -364,9 +379,14 @@ function forCheck(text) {
 
 // Check rules that are not a fault in copy built from questions and answers. A FAQ
 // asks a question and then answers it; that is the format, not the tell.
-const FORMAT_OK = new Set(["rhetorical-q"]);
+// Only where a question followed by its answer is the format itself: an FAQ in site
+// copy, and the intake card, which is nothing but questions. Everywhere else the
+// rule stands. (Review on PR #52: it was ignored for every prose card, so a letter
+// opening "Tired of DoorDash? We fixed that." counted one hit fewer than Claude's.)
+const FORMAT_OK = { "site-copy": new Set(["rhetorical-q"]), intake: new Set(["rhetorical-q"]) };
 
-function check(file) {
+function check(file, cardName) {
+  const ok = FORMAT_OK[cardName] || new Set();
   const tmp = path.join(os.tmpdir(), `local-check-${process.pid}.txt`);
   fs.writeFileSync(tmp, forCheck(read(file)));
   const r = spawnSync(process.execPath, [path.join(HERE, "tells.mjs"), "--text", tmp, "--json", "--all"], { encoding: "utf8" });
@@ -381,7 +401,7 @@ function check(file) {
   const lines = [];
   for (const u of report) {
     for (const h of u.hits) {
-      if (FORMAT_OK.has(h.id)) continue;
+      if (ok.has(h.id)) continue;
       if (h.tier === "hard") hard += h.found.length;
       else chk += h.found.length;
       for (const f of h.found) lines.push(`- ${h.id} (${h.tier}, ${h.what}): ${f}`);
@@ -518,7 +538,7 @@ async function cmdRun() {
 
   let final = first.text;
   if (card.prose) {
-    let c = check(outFile);
+    let c = check(outFile, name);
     console.log(`  checker: ${c.hard} hard, ${c.check} to read`);
     // One rewrite pass when the draft trips a hard rule or carries a habit (three or
     // more check hits). A second only if hard hits survive the first: past that the
@@ -545,7 +565,7 @@ async function cmdRun() {
       if (!ed.text) break;
       final = ed.text;
       fs.writeFileSync(outFile, final + "\n");
-      c = check(outFile);
+      c = check(outFile, name);
       console.log(`  checker after pass ${pass}: ${c.hard} hard, ${c.check} to read`);
     }
     if (c.lines.length) {
@@ -632,10 +652,15 @@ const staleHours = () => (fs.existsSync(STAMP) ? (Date.now() - fs.statSync(STAMP
 const kitDate = () => (fs.existsSync(path.join(SOURCE, ".git")) ? gitIn(SOURCE, ["log", "-1", "--format=%cs"]).stdout.trim() : "never");
 
 /** Bring the kit's own copy up to the latest merged rules and re-pack. The copy is a
- *  shallow, sparse clone (glaze/ and lib/ only, about 2 MB), made on first use.
- *  main is preferred; a branch named with --branch is remembered and used only while
- *  main does not have the kit yet (before its pull request merges). Never resets a
- *  copy someone has edited by hand. Returns { offline } or { updated, changed }. */
+ *  shallow, sparse clone (glaze/ and lib/ only, about 3 MB with git), made on first
+ *  use. main is preferred; a branch named with --branch is remembered and used, by
+ *  hand only, while main does not have the kit yet (before its pull request merges).
+ *  Never resets a copy someone has edited by hand. Returns { offline } or { updated }.
+ *
+ *  WHAT THIS RUNS. The launcher runs local.mjs from this copy, pack runs the copy's
+ *  own code, and menuPrices evaluates lib/pricing.js: all of it code from main of
+ *  hershock48/glazedweb, the same code every session works from, fetched over git
+ *  from that one remote and nothing else. That trust is stated in the kit's README. */
 function tryUpdate({ quiet = false } = {}) {
   const say = (s) => quiet || console.log(s);
   fs.mkdirSync(OUT_ROOT, { recursive: true });
@@ -668,8 +693,11 @@ function tryUpdate({ quiet = false } = {}) {
         `Files in ${SOURCE} were changed by hand. That folder is the kit's copy and is replaced on every update.\n` +
           `Move the changes into the glazedweb repo, delete the folder, and run update again.\n${dirty}`,
       );
+    // The refresh `run` does on its own takes main and nothing else, so code nobody
+    // merged never runs unattended on Kevin's machine (review on PR #52). A branch
+    // comes down only when someone runs update by hand.
     const remembered = gitIn(SOURCE, ["config", "glazedkit.branch"]).stdout.trim();
-    const tries = asked ? [asked] : [...new Set(["main", remembered].filter(Boolean))];
+    const tries = asked ? [asked] : quiet ? ["main"] : [...new Set(["main", remembered].filter(Boolean))];
     let got = null;
     let reached = false;
     for (const b of tries) {
@@ -687,6 +715,7 @@ function tryUpdate({ quiet = false } = {}) {
         if (quiet) return { offline: true };
         die(`Could not reach GitHub. The kit stays as of ${kitDate()}.`);
       }
+      if (quiet) return { updated: false }; // main does not have the kit yet: stay as is
       die(`None of ${tries.join(", ")} has the local kit. Name the branch that does: update --branch <branch>`);
     }
     const old = gitIn(SOURCE, ["rev-parse", "HEAD"]).stdout.trim();

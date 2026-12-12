@@ -432,6 +432,14 @@
   .reveal { transition: opacity .7s ease, transform .7s ease; }
   html.js .reveal { opacity: 0; transform: translateY(26px); }
   html.js .reveal.in { opacity: 1; transform: none; }
+  /* Under reduced motion the cards fade in and do not rise. Until 2026-11-28
+     they rose 26px under reduced motion too, and motion-check saw it once it
+     learned to scroll. This sits here, not in the reduced-motion block above,
+     because html.js .reveal there would tie with the same selector here on
+     specificity and lose by coming first. */
+  @media (prefers-reduced-motion: reduce) {
+    html.js .reveal { transform: none; transition: opacity .7s ease; }
+  }
 
   /* ============ mobile ============ */
   .btn { white-space: nowrap; }

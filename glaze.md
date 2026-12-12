@@ -102,8 +102,8 @@ more than the work it saves.
 | **Custom Order** | Quoted | Scoped to fit | Stores, membership, web apps, rebrands. |
 
 Real quotes on file, for range: Chism Chicken Ranch at $500 plus $50 a month (an
-early friend price that predates the menu), Cascarelli's of Homer at roughly
-$1,500 plus $100.
+early friend price that predates the menu), Cascarelli's of Homer at $2,000
+plus $150, with its domain billed on top at $15 a year.
 
 **The monthly covers hosting, security patching, updates, and small content
 edits.** It is not a license fee and it is not rent on the site. It buys care.

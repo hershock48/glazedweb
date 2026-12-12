@@ -40,14 +40,15 @@ Nothing gets sent or deployed. Every draft waits for you.
 
 ## On a day with no internet
 
-**The quick way.** Open PowerShell in the `glazedweb` folder and run:
+**The quick way.** Open PowerShell anywhere and run:
 
 ```
-node glaze/scripts/local.mjs run email --task "Ask Dana for her hours by Friday" --facts C:\notes\dana.txt
+C:\ai-models\glazed-kit\glazed run email --task "Ask Dana for her hours by Friday" --facts C:\notes\dana.txt
 ```
 
 Swap `email` for any card below. The draft path prints at the end. To see
-the cards, run `node glaze/scripts/local.mjs cards`.
+the cards, run `C:\ai-models\glazed-kit\glazed cards`. To check the machine,
+`C:\ai-models\glazed-kit\glazed doctor`.
 
 **The by-hand way, in LM Studio's chat window.** Open
 `C:\ai-models\glazed-kit\system-prompts\`, open the card you need (say
@@ -58,6 +59,53 @@ Left alone, Qwen can think for a minute before it writes a word. The runner
 switches that off for it. In the chat window, look for a thinking or
 reasoning switch on the model and turn it off; if there is none, use the
 runner for Qwen jobs.
+
+## It learns from our work
+
+Everything we settle together reaches the local models without you doing
+anything:
+
+```
+you and Claude work on something, and you correct or decide something
+      |
+Claude writes it down where the kit reads it: a card, the house brief,
+a client file, or a one-line lesson in lessons.md
+      |
+it merges on GitHub
+      |
+the next time the kit runs with the internet on, it copies the change down
+(at most every six hours; "glazed update" does it now)
+      |
+the local models get it with every job it belongs to
+```
+
+And the other way:
+
+```
+a local model writes a draft --> you fix it --> you save your version
+beside it as <name>.final.md
+      |
+the next time you work with Claude, say "learn from my drafts"
+      |
+Claude turns what you changed into lessons, and the loop above takes over
+```
+
+**Lessons** (`lessons.md`) are your corrections written as one-line rules:
+never total the 99-cent fee on a shop's screens, demo boxes say "your", leave
+Square off the page. Each lesson goes only to the jobs it is about, and a
+lesson wins over anything in a card. Five are in there today, taken from
+things you said in earlier sessions.
+
+**Claude's notes on a client.** Add `--client gathering --notes` and the job
+also gets what Claude has written down about that client while working with
+you: who to name, what is settled, what not to say. The notes are long, so
+the job moves to gpt-oss, and they are internal, so read the draft for
+anything that should not go out.
+
+**Why not train the models on our conversations?** Three reasons. Your
+graphics card cannot train a model this size well. A rule trained in stays
+in after you change your mind, where a lesson is one line to edit. And
+Anthropic's terms restrict using Claude's writing to train other AI models.
 
 ## Which model does what
 
@@ -104,7 +152,7 @@ The model only knows what you give it. A good facts file is short and has:
 - what you do not know yet, so it stays a placeholder
 
 `--client copperac` adds that client's file from `glaze/clients/`, the
-lasting parts only.
+lasting parts only. Add `--notes` for Claude's notes on them too.
 
 ## What the first tests showed
 
@@ -129,15 +177,12 @@ you are back online.
 
 ## Things you were not thinking of
 
-1. **Run the readiness check while you are online.** `node
-   glaze/scripts/local.mjs doctor` lists every gap, and every gap is a
-   download. Today it finds three:
+1. **Run the readiness check while you are online.** `glazed doctor` lists
+   every gap, and every gap is a download. On 2026-12-12 it found two:
    - Ten site projects cannot build offline because their parts were never
      installed: bangrants, beanumber-rls, campbarber, chism-chicken-ranch,
      glazedweb-burmacenter, louies, ruintheparty, superduper, superduperr,
      YDO. Running `npm install` in each one while online fixes it.
-   - The kit has not been packed into `C:\ai-models\glazed-kit` yet (this
-     session packs it once).
    - The shelf is not filled. The shelf is the offline copy of Wikipedia,
      maps and coding docs we built in September on its own branch. It was
      never merged and has nothing on it, because it waits on the 2 TB drive.
@@ -152,10 +197,12 @@ you are back online.
    backup onto the drive is the answer, once there is a drive.
 5. **Installers.** LM Studio and Node cannot be reinstalled with no internet.
    Keep their installers on the drive with the shelf.
-6. **Keep it fresh.** The runner reads the cards and prices straight from the
-   repo, so it is always current. The packed copy in `C:\ai-models` is a
-   snapshot: run `node glaze/scripts/local.mjs pack` after the glaze kit or
-   the prices change, and monthly anyway. `doctor` warns after 45 days.
+6. **It keeps itself fresh, as long as it sees the internet now and then.**
+   The kit keeps its own small copy of the rules in
+   `C:\ai-models\glazed-kit\source` and refreshes it from GitHub on its own.
+   Do not edit files in that folder, because each refresh replaces them.
+   If the kit has gone a long time without a connection, `glazed doctor`
+   shows the date of the rules it has.
 7. **Practice once.** Unplug the internet for an hour and write one real
    email and one page of copy with the kit. The gaps show up fast, and it is
    better to find them on a quiet afternoon.
@@ -167,3 +214,9 @@ The cards are short versions of rules that live in `glaze.md`,
 `glaze/intake.md`, `glaze/launch.md` and `glaze/brand.md`. When one of those
 changes, change the matching card in the same commit. Prices are never
 copied into a card; the runner reads `lib/pricing.js` each time.
+
+When Kevin corrects something in a session and the correction is a rule, add
+it to `lessons.md` in the same pull request as the fix (the format is at the
+top of that file). When a lesson has been folded into a card or the house
+brief, delete it from the list. A fact about one client goes in its client
+file, never in a lesson.

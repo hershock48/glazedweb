@@ -15,6 +15,11 @@
  * total against the loaded model's memory before sending, and gates the result
  * with glaze/scripts/tells.mjs, the same checker that gates Claude's copy.
  *
+ * HOW IT KEEPS LEARNING. Every merged change to the cards, the house brief, the
+ * lessons (glaze/local-ai/lessons.md), the prices or the client files reaches the
+ * local models through the kit's own copy of this repo, which refreshes itself from
+ * GitHub when it can. See "What the work with Claude teaches them" below.
+ *
  * WHAT IT WILL NOT DO. Send, publish or deploy anything. A draft lands in a
  * folder for Kevin to read. Client copy drafted offline also gets a Claude pass
  * once the connection is back, before anyone outside the studio sees it.
@@ -29,8 +34,15 @@
  *       --image shot.png     a screenshot, for the review card (repeatable, comma list)
  *       --model <key>        override the card's model (a key from `lms ls`)
  *       --ctx <tokens>       override the context length the model is loaded with
+ *       --notes              with --client, add Claude's own working notes on that client
+ *                            (its memory folder on this machine; internal, opt-in)
  *       --out <file>         where to write the draft (default: <kit>/drafts/...)
  *       --no-edit            skip the rewrite pass
+ *       --no-update          do not refresh the kit first (it refreshes on its own
+ *                            every six hours when run from the kit's copy and online)
+ *   node glaze/scripts/local.mjs update [--branch <name>]
+ *       make or refresh the kit's own copy of the rules from GitHub (glaze/ and lib/
+ *       of the latest merged main), then re-pack. Kevin's launcher: glazed update
  *   node glaze/scripts/local.mjs pack [--to <folder>]
  *       write .txt copies of the kit for LM Studio's chat window (it attaches
  *       .txt, .pdf and .docx, not .md), one ready-to-paste system prompt per card,
@@ -61,6 +73,18 @@ const LMS = path.join(os.homedir(), ".lmstudio", "bin", process.platform === "wi
 const OUT_ROOT =
   process.env.GLAZED_KIT_DIR ||
   (fs.existsSync("C:/ai-models") ? "C:/ai-models/glazed-kit" : path.join(os.homedir(), "glazed-kit"));
+// The kit's own copy of this repo, holding only glaze/ and lib/. `update` refreshes it
+// from GitHub; the launcher (glazed.cmd) runs from it, so what runs offline is what
+// was last merged, whatever branch any working checkout happens to be on.
+const SOURCE = path.join(OUT_ROOT, "source");
+const REMOTE = "https://github.com/hershock48/glazedweb.git";
+const STAMP = path.join(OUT_ROOT, ".last-update-try");
+const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+const FROM_SOURCE = same(REPO, SOURCE);
+// Where the site projects live, for doctor. The kit's copy sits outside them.
+const PROJECTS =
+  process.env.GLAZED_PROJECTS ||
+  (FROM_SOURCE && fs.existsSync(path.join(os.homedir(), "Glazedweb")) ? path.join(os.homedir(), "Glazedweb") : path.dirname(REPO));
 
 /* ── The models, measured on this machine ──────────────────────────────────
  * Kevin's RX 9070 XT has 16 GB. Sizes from `lms load --estimate-only`, 2026-12-12:
@@ -174,6 +198,84 @@ function clientFacts(slug, withVoice) {
   const v = path.join(CLIENTS, `${slug}-voice.md`);
   if (withVoice && fs.existsSync(v)) out += "\n\n" + read(v);
   return out;
+}
+
+/* ── What the work with Claude teaches them ─────────────────────────────────
+ * Kevin, 2026-12-12: "is it possible to sort of connect them to the work i continue
+ * to do w you so the work i do with you begins and continues to inform them on how
+ * they should work?" Three channels, none of them training:
+ *   1. The rules. Cards, the house brief, prices and client files are read from the
+ *      kit's own copy of the repo, which `update` refreshes from GitHub, and `run`
+ *      refreshes on its own when it is online and the copy is six hours old.
+ *   2. Lessons. glaze/local-ai/lessons.md holds Kevin's corrections as one-line rules,
+ *      tagged by card. Sessions add to it; every job carries the ones for its card.
+ *   3. Notes. --notes adds Claude's own working notes on one client (the memory
+ *      folder Claude Code keeps on this machine). Internal and often long, so opt-in.
+ * Training a model on the conversations was ruled out: this card cannot train a
+ * 27B model well, a trained-in rule goes stale the day it changes, and Anthropic's
+ * consumer terms restrict using Claude's output to train other AI models. */
+const WRITING = new Set(["letter", "reply", "site-copy", "email", "intake", "brand"]);
+function lessonsFor(name) {
+  const p = path.join(KIT, "lessons.md");
+  if (!fs.existsSync(p)) return "";
+  const list = read(p).split(/\n## Lessons\s*\n/)[1] || "";
+  const lines = [];
+  for (const l of list.split("\n")) {
+    const m = l.match(/^- (\d{4}-\d{2}-\d{2}) \[([^\]]+)\] (.+)$/);
+    if (!m) continue;
+    const tags = m[2].split(",").map((t) => t.trim());
+    if (tags.includes(name) || (tags.includes("writing") && WRITING.has(name))) lines.push(`- ${m[3]}`);
+  }
+  return lines.length ? `LESSONS FROM REAL WORK (Kevin's corrections. They win over anything above.)\n${lines.join("\n")}` : "";
+}
+
+/** The system prompt for a card: the house brief (unless the card is a review), the
+ *  card, then its lessons. `run`, the rewrite pass and `pack` all build it here, so
+ *  the chat-window prompts and the runner never drift apart. */
+function systemFor(name, cardName = name) {
+  const parts = CARDS[cardName]?.noHouse ? [] : [house()];
+  parts.push(cardText(name));
+  const l = lessonsFor(cardName);
+  if (l) parts.push(l);
+  return parts.join("\n\n---\n\n");
+}
+
+/** Claude's notes on one client: memory files named for the slug, in every Claude Code
+ *  project folder on this machine, newest first. Reference and user notes are about
+ *  tools and Kevin, not the client, so they stay out. A note that does not fit the
+ *  budget goes in as its one-line description. */
+function clientNotes(slug, budget = 6000) {
+  const root = path.join(os.homedir(), ".claude", "projects");
+  const found = [];
+  if (fs.existsSync(root)) {
+    for (const d of fs.readdirSync(root)) {
+      const mem = path.join(root, d, "memory");
+      if (!fs.existsSync(mem)) continue;
+      for (const f of fs.readdirSync(mem)) {
+        if (f === `${slug}.md` || (f.startsWith(`${slug}-`) && f.endsWith(".md"))) found.push(path.join(mem, f));
+      }
+    }
+  }
+  const notes = [];
+  for (const p of found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)) {
+    const text = read(p);
+    const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    const head = fm ? fm[1] : "";
+    if (/^\s*type:\s*(reference|user)\b/m.test(head)) continue;
+    const desc = (head.match(/^description:\s*"?(.*?)"?\s*$/m) || [])[1] || "";
+    const body = (fm ? text.slice(fm[0].length) : text).trim();
+    const when = new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 10);
+    const whole = `### ${path.basename(p, ".md")} (updated ${when})\n${body}`;
+    const short = `### ${path.basename(p, ".md")} (updated ${when}, summary only)\n${desc}`;
+    if (tokens(whole) <= budget) {
+      notes.push(whole);
+      budget -= tokens(whole);
+    } else if (desc && tokens(short) <= budget) {
+      notes.push(short);
+      budget -= tokens(short);
+    }
+  }
+  return notes;
 }
 
 /* ── LM Studio ─────────────────────────────────────────────────────────────── */
@@ -294,11 +396,11 @@ function check(file) {
 
 function cmdCards() {
   const h = tokens(house());
-  console.log(`\nHouse brief: about ${h.toLocaleString("en-US")} tokens, sent with every card.\n`);
+  console.log(`\nHouse brief: about ${h.toLocaleString("en-US")} tokens, sent with every card. Sizes below include each card's lessons.\n`);
   const short = (alias) => MODELS[alias].key.split("/").pop().replace("mistralai_", "").slice(0, 22);
   for (const [name, c] of Object.entries(CARDS)) {
-    const t = h + tokens(cardText(name));
-    const big = c.big ? `, too big: ${short(c.big)}` : "";
+    const t = tokens(systemFor(name));
+    const big = c.big ? `, big jobs: ${short(c.big)}` : "";
     console.log(`  ${name.padEnd(12)} ${c.what.padEnd(38)} ${short(c.use).padEnd(23)} ${String(MODELS[c.use].ctx).padStart(6)}  ~${t}${big}`);
   }
   console.log(`\nRun one:  node glaze/scripts/local.mjs run email --task "..." --facts notes.txt\n`);
@@ -310,6 +412,18 @@ async function cmdRun() {
   const card = CARDS[name];
   const task = opt("task");
   if (!task) die(`Say what to write: --task "a follow-up email to ..."`);
+  // Pick up whatever was merged since the last run, before any card is read. Only the
+  // kit's own copy updates itself; a working checkout is left as it is.
+  // A failed update never stops a draft: the kit on disk still works.
+  if (FROM_SOURCE && !flag("no-update") && staleHours() >= 6) {
+    try {
+      const r = tryUpdate({ quiet: true });
+      if (r.offline) console.log(`No connection: using the kit as of ${kitDate()}.`);
+    } catch (e) {
+      if (!(e instanceof Stop)) throw e;
+      console.log(`The kit was not updated: ${e.message.split("\n")[0]}`);
+    }
+  }
   // --model takes a key from `lms ls`; a key in the table keeps its measured memory
   // size and thinking setting, any other key gets --ctx or 8K.
   let m = { ...MODELS[card.use] };
@@ -323,11 +437,27 @@ async function cmdRun() {
     facts.push(`From ${path.basename(f)}:\n${read(f)}`);
   }
   const slug = opt("client");
-  if (slug) facts.push(`Client file glaze/clients/${slug}.md:\n${clientFacts(slug, flag("voice"))}`);
+  if (slug && fs.existsSync(path.join(CLIENTS, `${slug}.md`))) facts.push(`Client file glaze/clients/${slug}.md:\n${clientFacts(slug, flag("voice"))}`);
+  else if (slug && !flag("notes")) die(`No client file at glaze/clients/${slug}.md. Add --notes to use Claude's notes on ${slug}, or pass the facts with --facts.`);
   if (card.prices) facts.push(await menuPrices());
 
-  const system = card.noHouse ? cardText(name) : `${house()}\n\n---\n\n${cardText(name)}`;
-  const user = `Today's date: ${today()}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(none given: use placeholders for every fact)"}\n\nTASK:\n${task}`;
+  // Claude's notes go in their own block, after FACTS, so the house rule "facts come
+  // only from FACTS" still holds: the notes steer decisions, they do not supply copy.
+  let notes = "";
+  if (flag("notes")) {
+    if (!slug) die("--notes needs --client <slug>: the notes are found by the client's name.");
+    const n = clientNotes(slug);
+    if (!n.length) console.log(`No notes from Claude on "${slug}" on this machine. Going on without them.`);
+    else {
+      notes =
+        `\n\nINTERNAL NOTES (Kevin's working notes from his sessions with Claude, newest first. Follow the decisions in them: ` +
+        `who to name, what not to say, what is settled. Never quote them, and put nothing in the draft that FACTS do not also say.)\n\n${n.join("\n\n")}`;
+      console.log(`Claude's notes on ${slug}: ${n.length} file${n.length > 1 ? "s" : ""}, about ${tokens(notes).toLocaleString("en-US")} tokens.`);
+    }
+  }
+
+  const system = systemFor(name);
+  const user = `Today's date: ${today()}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(none given: use placeholders for every fact)"}${notes}\n\nTASK:\n${task}`;
   const promptTokens = tokens(system) + tokens(user);
   // The card's reserve is the answer length it wants on the 32K writer. An 8K model
   // asked for the same job gets a smaller ceiling rather than a refusal: 45% of its
@@ -340,7 +470,12 @@ async function cmdRun() {
     m = { ...b };
   }
   if (!fits(m)) {
-    const parts = [`brief+card ~${tokens(system)}`, ...facts.map((f) => `${f.split("\n")[0]} ~${tokens(f)}`), `task ~${tokens(task)}`];
+    const parts = [
+      `brief+card+lessons ~${tokens(system)}`,
+      ...facts.map((f) => `${f.split("\n")[0]} ~${tokens(f)}`),
+      ...(notes ? [`Claude's notes ~${tokens(notes)}`] : []),
+      `task ~${tokens(task)}`,
+    ];
     die(
       `Too much for ${m.key} at ${m.ctx} tokens: the request is about ${promptTokens} and the answer needs about ${reserveFor(m)}.\n` +
         `  ${parts.join("\n  ")}\nTrim the largest facts file, or split the job (one section of a letter at a time).`,
@@ -390,7 +525,7 @@ async function cmdRun() {
     // model is rewording, not fixing, and Kevin's read is the better use of time.
     for (let pass = 1; pass <= 2 && !flag("no-edit") && (c.hard > 0 || (pass === 1 && c.check >= 3)); pass++) {
       fs.writeFileSync(outFile.replace(/\.md$/, `.pass${pass - 1}.md`), final + "\n");
-      const editSystem = `${house()}\n\n---\n\n${cardText("edit")}`;
+      const editSystem = systemFor("edit", name);
       // The rewrite is about as long as the draft. With the facts if they fit, since
       // they stop it inventing a replacement fact; without them if they do not.
       const need = Math.ceil(tokens(final) * 1.2) + 200;
@@ -425,7 +560,11 @@ async function cmdRun() {
   if (ph) console.log(`Placeholders: ${ph}. Each one is a fact to get from the owner or Kevin.`);
   if (name === "code") console.log("Apply it by hand, build, and look at the page in a browser before you commit.\n");
   else if (name === "review") console.log("A model can see but not measure. Confirm each finding with audit.mjs and width-check.mjs.\n");
-  else if (card.prose) console.log("This is a draft. Read it aloud before it goes anywhere, and give client copy a Claude pass once you are back online.\n");
+  else if (card.prose)
+    console.log(
+      "This is a draft. Read it aloud before it goes anywhere, and give client copy a Claude pass once you are back online.\n" +
+        `If you fix it, save your version beside it as ${path.basename(outFile, ".md")}.final.md. Claude reads the pair later and turns what you changed into lessons.\n`,
+    );
   else console.log("");
 }
 
@@ -436,17 +575,36 @@ async function cmdPack() {
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, text.replace(/\n/g, "\r\n"));
   };
-  const h = house();
   w("README.txt", read(path.join(KIT, "README.md")));
-  w("00-house.txt", h);
+  w("00-house.txt", house());
+  if (fs.existsSync(path.join(KIT, "lessons.md"))) w("lessons.txt", read(path.join(KIT, "lessons.md")));
   const sizes = [];
   for (const name of Object.keys(CARDS)) {
-    const c = cardText(name);
-    w(path.join("cards", `${name}.txt`), c);
-    const sys = CARDS[name].noHouse ? c : `${h}\n\n---\n\n${c}`;
+    w(path.join("cards", `${name}.txt`), cardText(name));
+    const sys = systemFor(name);
     w(path.join("system-prompts", `${name}.txt`), sys);
     sizes.push(`  ${name.padEnd(12)} ~${tokens(sys)} tokens`);
   }
+  // The launcher runs the kit's own copy, so `glazed run ...` works from any folder
+  // and never depends on which branch a working checkout is on. Node is looked up on
+  // PATH first, then where its installer puts it.
+  w(
+    "glazed.cmd",
+    [
+      "@echo off",
+      "rem Glazed Web local kit. Runs the kit's own copy of the runner. Written by local.mjs pack.",
+      "setlocal",
+      'set "KITRUN=%~dp0source\\glaze\\scripts\\local.mjs"',
+      'if not exist "%KITRUN%" (',
+      "  echo The kit's own copy is missing from %~dp0source. With the internet on, ask Claude to set it up again.",
+      "  exit /b 1",
+      ")",
+      'set "NODE=node"',
+      'where node >nul 2>nul || set "NODE=%ProgramFiles%\\nodejs\\node.exe"',
+      '"%NODE%" "%KITRUN%" %*',
+      "",
+    ].join("\n"),
+  );
   w("prices.txt", await menuPrices());
   let n = 0;
   for (const f of fs.readdirSync(CLIENTS).filter((f) => f.endsWith(".md"))) {
@@ -457,11 +615,97 @@ async function cmdPack() {
     w(path.join("reference", f.replace(/^glaze\//, "").replace(/\.md$/, ".txt")), read(path.join(REPO, f)));
   }
   fs.mkdirSync(path.join(to, "drafts"), { recursive: true });
-  w("PACKED.txt", `Packed from the glazedweb repo on ${today()}. Re-pack after the glaze kit or the prices change:\n  node glaze/scripts/local.mjs pack\n`);
+  const from = FROM_SOURCE
+    ? `the kit's own copy of the repo (latest change ${kitDate()}, ${gitIn(REPO, ["rev-parse", "--short", "HEAD"]).stdout.trim()})`
+    : `the working copy at ${REPO}, which may hold rules that are not merged yet. To go back to the merged rules: glazed update`;
+  w("PACKED.txt", `Packed on ${today()} from ${from}.\nThe kit refreshes itself when it is online. To refresh by hand: glazed update\n`);
   console.log(`\nPacked to ${to}`);
   console.log(`  system-prompts/  one per card, paste into LM Studio's System Prompt box:`);
   console.log(sizes.join("\n"));
-  console.log(`  clients/ (${n}), reference/ (the full kit, for attaching), prices.txt, drafts/\n`);
+  console.log(`  clients/ (${n}), reference/ (the full kit, for attaching), lessons.txt, prices.txt, drafts/, glazed.cmd\n`);
+}
+
+/* ── Keeping the kit current ───────────────────────────────────────────────── */
+
+const gitIn = (cwd, args, timeout = 120000) => spawnSync("git", args, { cwd, encoding: "utf8", timeout, windowsHide: true });
+const staleHours = () => (fs.existsSync(STAMP) ? (Date.now() - fs.statSync(STAMP).mtimeMs) / 3600000 : Infinity);
+const kitDate = () => (fs.existsSync(path.join(SOURCE, ".git")) ? gitIn(SOURCE, ["log", "-1", "--format=%cs"]).stdout.trim() : "never");
+
+/** Bring the kit's own copy up to the latest merged rules and re-pack. The copy is a
+ *  shallow, sparse clone (glaze/ and lib/ only, about 2 MB), made on first use.
+ *  main is preferred; a branch named with --branch is remembered and used only while
+ *  main does not have the kit yet (before its pull request merges). Never resets a
+ *  copy someone has edited by hand. Returns { offline } or { updated, changed }. */
+function tryUpdate({ quiet = false } = {}) {
+  const say = (s) => quiet || console.log(s);
+  fs.mkdirSync(OUT_ROOT, { recursive: true });
+  fs.writeFileSync(STAMP, new Date().toISOString() + "\n");
+  const t = quiet ? 15000 : 180000;
+  const asked = opt("branch");
+
+  if (!fs.existsSync(path.join(SOURCE, ".git"))) {
+    say(`Making the kit's own copy of the rules in ${SOURCE} ...`);
+    const r = spawnSync("git", ["clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", asked || "main", REMOTE, SOURCE], {
+      encoding: "utf8",
+      timeout: 180000,
+      windowsHide: true,
+    });
+    if (r.status !== 0) {
+      fs.rmSync(SOURCE, { recursive: true, force: true });
+      if (quiet) return { offline: true };
+      die(`Could not copy the rules from GitHub. Is the internet on?\n${(r.stderr || "").trim()}`);
+    }
+    gitIn(SOURCE, ["sparse-checkout", "set", "glaze", "lib"]);
+    if (!fs.existsSync(path.join(SOURCE, "glaze", "scripts", "local.mjs"))) {
+      fs.rmSync(SOURCE, { recursive: true, force: true });
+      die(`${asked || "main"} does not have the local kit yet. Merge its pull request first, or name the branch: update --branch <branch>`);
+    }
+    gitIn(SOURCE, ["config", "glazedkit.branch", asked || "main"]);
+  } else {
+    const dirty = gitIn(SOURCE, ["status", "--porcelain", "--untracked-files=no"]).stdout.trim();
+    if (dirty)
+      die(
+        `Files in ${SOURCE} were changed by hand. That folder is the kit's copy and is replaced on every update.\n` +
+          `Move the changes into the glazedweb repo, delete the folder, and run update again.\n${dirty}`,
+      );
+    const remembered = gitIn(SOURCE, ["config", "glazedkit.branch"]).stdout.trim();
+    const tries = asked ? [asked] : [...new Set(["main", remembered].filter(Boolean))];
+    let got = null;
+    let reached = false;
+    for (const b of tries) {
+      const f = gitIn(SOURCE, ["fetch", "-q", "--depth", "1", "origin", b], t);
+      if (f.status !== 0) continue;
+      reached = true;
+      // ls-tree reads only the tree, which a blob-less clone already has.
+      if (gitIn(SOURCE, ["ls-tree", "--name-only", "FETCH_HEAD", "glaze/scripts/local.mjs"]).stdout.trim()) {
+        got = b;
+        break;
+      }
+    }
+    if (!got) {
+      if (!reached) {
+        if (quiet) return { offline: true };
+        die(`Could not reach GitHub. The kit stays as of ${kitDate()}.`);
+      }
+      die(`None of ${tries.join(", ")} has the local kit. Name the branch that does: update --branch <branch>`);
+    }
+    const old = gitIn(SOURCE, ["rev-parse", "HEAD"]).stdout.trim();
+    const now = gitIn(SOURCE, ["rev-parse", "FETCH_HEAD"]).stdout.trim();
+    gitIn(SOURCE, ["config", "glazedkit.branch", got]);
+    if (old === now) {
+      say(`The kit is current (${got}, latest change ${kitDate()}).`);
+      return { updated: false, changed: [] };
+    }
+    gitIn(SOURCE, ["reset", "-q", "--hard", "FETCH_HEAD"]);
+    const changed = gitIn(SOURCE, ["diff", "--name-only", old, now, "--", "glaze", "lib"]).stdout.trim().split("\n").filter(Boolean);
+    console.log(`Updated the kit from the latest merged work on ${got}: ${changed.length} file${changed.length === 1 ? "" : "s"} changed.`);
+    if (!quiet) for (const c of changed.slice(0, 15)) console.log(`  ${c}`);
+  }
+  // Pack with the copy's own code, which may be newer than the code running now.
+  const p = spawnSync(process.execPath, [path.join(SOURCE, "glaze", "scripts", "local.mjs"), "pack"], { encoding: "utf8", windowsHide: true });
+  if (p.status !== 0) die(`The update worked but packing failed:\n${p.stderr || p.stdout}`);
+  say(p.stdout.trim());
+  return { updated: true };
 }
 
 /** Is this machine ready for a day with no internet? Everything here is checked while
@@ -497,7 +741,7 @@ async function cmdDoctor() {
 
   // Project folders beside this repo. A Next or Vite project with no node_modules
   // cannot build offline; plain HTML folders (pitches, demos) need nothing.
-  const home = path.dirname(REPO);
+  const home = PROJECTS;
   const ready = [], stuck = [];
   for (const d of fs.readdirSync(home, { withFileTypes: true })) {
     if (!d.isDirectory() || d.name.startsWith("_") || d.name.startsWith(".")) continue;
@@ -516,7 +760,24 @@ async function cmdDoctor() {
 
   const packed = path.join(OUT_ROOT, "PACKED.txt");
   const age = fs.existsSync(packed) ? Math.floor((Date.now() - fs.statSync(packed).mtimeMs) / 86400000) : null;
-  console.log(`${ok(age !== null && age <= 45)}the packed kit in ${OUT_ROOT}${age === null ? " has never been packed: node glaze/scripts/local.mjs pack" : `, packed ${age} days ago`}`);
+  console.log(`${ok(age !== null && age <= 45)}the packed kit in ${OUT_ROOT}${age === null ? " has never been packed: glazed update" : `, packed ${age} days ago`}`);
+
+  const haveGit = spawnSync("git", ["--version"], { encoding: "utf8", windowsHide: true }).status === 0;
+  const copy = fs.existsSync(path.join(SOURCE, ".git"));
+  const branch = copy ? gitIn(SOURCE, ["config", "glazedkit.branch"]).stdout.trim() : "";
+  console.log(
+    `${ok(haveGit && copy && branch === "main")}the kit's own copy of the rules` +
+      (!haveGit ? ": git is missing, so the kit cannot refresh itself" : !copy ? ": not made yet (glazed update, while online)" : `, latest change ${kitDate()} on ${branch}`) +
+      (copy && branch && branch !== "main" ? " (switches to main on its own once the kit's pull request merges)" : ""),
+  );
+
+  const lessons = fs.existsSync(path.join(KIT, "lessons.md")) ? (read(path.join(KIT, "lessons.md")).match(/^- \d{4}-\d{2}-\d{2} \[/gm) || []).length : 0;
+  console.log(`  ok   ${lessons} lessons from real work go out with the jobs they belong to`);
+  const drafts = path.join(OUT_ROOT, "drafts");
+  const fixed = fs.existsSync(drafts) ? fs.readdirSync(drafts).filter((f) => f.endsWith(".final.md")) : [];
+  console.log(
+    `${fixed.length ? "  NOTE " : "  ok   "}${fixed.length ? `${fixed.length} draft${fixed.length > 1 ? "s" : ""} you fixed ${fixed.length > 1 ? "are" : "is"} waiting. Next time you work with Claude, say "learn from my drafts".` : "no fixed drafts waiting to be learned from"}`,
+  );
 
   const shelf = fs.existsSync(path.join(REPO, "glaze", "offline.md"));
   console.log(`${ok(shelf)}the shelf (offline copies of Wikipedia, maps and docs)${shelf ? "" : ": built on branch claude/offline-shelf in September, never merged or filled; needs the 2 TB drive"}`);
@@ -541,6 +802,7 @@ try {
   else if (cmd === "pack") await cmdPack();
   else if (cmd === "check") cmdCheck();
   else if (cmd === "doctor") await cmdDoctor();
+  else if (cmd === "update") tryUpdate();
   else console.log(fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^#!.*\n\/\*\*?/, "").replace(/^ \* ?/gm, ""));
 } catch (e) {
   if (!(e instanceof Stop)) throw e;

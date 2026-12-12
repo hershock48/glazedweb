@@ -37,6 +37,14 @@ Work outside your lane only through a handoff entry the owner has answered.
 
 Put the objection and the evidence in handoff.md. A failing test or a measured number settles it. Two rounds, then both positions go to Kevin with a recommendation. No silent override in either direction.
 
+## The local models learn from this work
+
+Kevin runs Glazed Web work on the models in LM Studio when he has no internet (`glaze/local-ai/`, run by `glaze/scripts/local.mjs`). They know only what the kit gives them, and the kit copies main down on its own whenever it is online, so keep it fed in the same pull request as the work:
+
+- When Kevin corrects something and the correction is a rule, add a line to `glaze/local-ai/lessons.md` (the format is at the top of that file).
+- When a rule in `glaze.md` or a `glaze/` doctrine file changes, change the matching card in `glaze/local-ai/cards/` or the house brief.
+- When Kevin says "learn from my drafts", read each `<name>.md` and `<name>.final.md` pair in `C:/ai-models/glazed-kit/drafts`, turn each real difference into a lesson, and move the pair to `drafts/learned/`.
+
 ## Facts
 
 Facts live in one place; point at them, never copy them. Prices and payment status come from `lib/customOrders.js` on main, which Kevin edits. Kevin sets prices in that registry. The dashboard holds a reconciled copy that the digest and closing brief read, so after any price change run `../glazedweb-admin/scripts/reconcile-facts.mjs` and apply the plan; a stale copy is the failure that produced H3 on 2026-09-17.

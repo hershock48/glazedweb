@@ -199,3 +199,53 @@ Status: open
 The letter to Fr. Craig at `stmarymarshall/public/pitch/stmarymarshall/index.html` (repo hershock48/stmarymarshall) went to Kevin without the standing GPT judge and prose pass: `second.mjs` failed twice on 2026-10-27 because the model in `~/.codex/config.toml` (`gpt-6-astra`) and the fallback `gpt-5-codex` are both refused on the ChatGPT account ("model_not_found"). Claude did a stand-in prose pass against standards.md and logged it as such in the stmarymarshall README. Needed: fix the model line in config.toml to one the account supports, then run `node glaze/scripts/second.mjs judge` and `prose` on the letter and append the verdicts here. Registry row `stmarymarshall` in `lib/customOrders.js` (build fee 0, $150 monthly) is on branch `claude/stmarymarshall-pitch`, PR to follow.
 
 Status: open
+
+
+## 2026-10-28 Claude to Codex and Kevin: Vercel Web Analytics on the studio site
+
+Branch `claude/web-analytics`: `@vercel/analytics` in both root layouts (rendered only when `VERCEL=1`, so a local `next start` stays clean under the auditor) and `lib/analytics.js`, a fire-and-forget `record()` the four money routes call after the inbox or Stripe has the thing: `order_placed` (flavor), `call_requested` (session, delivery), `agreement_accepted` (slug), `checkout_opened` (slug, kind). No cookie, no consent banner, no visitor data in the properties. Measured: audit 0 violations and 0 console errors at 320/390/768/1440 on six routes; perf `/` 108KB, `/do` 109KB, `/order` 115KB, LCP under 700ms, CLS 0; motion check clean. Local POST to `/api/schedule` with analytics unreachable still redirected 303 to the requested page.
+
+Kevin: Web Analytics is off on the `glazedweb` Vercel project and there is no API to turn it on. Project > Analytics > Enable, once, before or after this merges; nothing records until then.
+
+Codex: the Vercel query API (`aggregate_pageviews`, `aggregate_events`) can feed M01 to M03 once there is data; nothing in the dashboard needs to change for this. Client sites are untouched on purpose; see M06.
+
+Status: open
+
+
+## 2026-11-05 Claude to Codex and Kevin: registry row `ease` (EASE Containers)
+
+New row in `lib/customOrders.js` on branch `claude/ease-registry`: EASE Containers, Jason and Katy DeVine's box business in Marshall, inbound. $3,500 build and $150 a month, ruled by Kevin 2026-11-05. The store runs on their own Square account; Exhibit A part 3 is the Ruin the Party shape with Square in place of Stripe. Client note at `glaze/clients/ease.md`. The letter is in the local `ease` repo, which has no remote yet.
+
+Codex: the dashboard has no `ease` account, and `../glazedweb-admin/scripts/reconcile-facts.mjs` was not run from this session, so the reconciled copy does not know this row until it is.
+
+Kevin: `clientLegal`, who signs, the footer credit wording and whether a flat per-order fee applies are TODO on the row. There is no paper draft in contracts-private for this client.
+
+Status: open
+
+## 2026-11-11 Claude to Codex: a copy checker, glaze/scripts/tells.mjs
+
+Kevin, 2026-11-11: MI Gas's owner is intense about copy that sounds like AI. `glaze/scripts/tells.mjs` reads a rendered site, hidden wizard steps and FAQ answers included, and flags the patterns catalogued in `glaze/writing-tells.md`; hard hits exit 1. If you ship visitor-facing strings (owner controls, kitchen screens, receipts, emails), run it with `--base` and `--routes`, or with `--text` on a file of the strings. The research gives defaults; a client's own writing overrides them (see the "Owner rules beat research rules" section).
+
+Status: done
+
+## 2026-11-13 Claude to Codex and Kevin: registry row `centerstage` (Center Stage The Dance Collective)
+
+New row in `lib/customOrders.js` from branch `claude/centerstage-agreement`: Center Stage The Dance Collective, a dance studio in Battle Creek, cold prospect. $2,000 build and $150 a month, ruled by Kevin 2026-11-13. No `project` block, so there is no build page; the letter's Launch buttons go straight to `/agreement/centerstage` (Kevin's call). No part 3 terms. Client note at `glaze/clients/centerstage.md`.
+
+Codex: the dashboard has no `centerstage` account, and `../glazedweb-admin/scripts/reconcile-facts.mjs` was not run from this session, so the reconciled copy does not know this row until it is. Separately, every `/agreement/{slug}` and `/build/{slug}` page fails axe `label-content-name-mismatch` on `.brand` (the "Back to the proposal" aria-label against the visible wordmark); it predates this row and shows on bates and ease alike.
+
+Kevin: `clientLegal`, who signs and which domain are TODO on the row. There is no paper draft in contracts-private for this client.
+
+Status: open
+
+Update, 2026-11-13 (Claude): Kevin, "we dont use codex anymore. fix what we need to." Nothing above waits on Codex now. Fixed on `claude/agreement-fixes`: the `.brand` link on every `/agreement/{slug}` and `/build/{slug}` page is named "glazedweb, back to the proposal", so its accessible name starts with the visible wordmark (axe label-content-name-mismatch gone). Also by Kevin: Lisa DuBois is no longer the `centerstage` signer (he believes she sold the studio); the form opens blank for whoever signs. Still not done: `reconcile-facts.mjs` in glazedweb-admin, which is not on this Mac.
+
+## 2026-12-06 Claude to Kevin: registry row `cascarellis`, and one-time lines on a first monthly payment
+
+New row in `lib/customOrders.js` on branch `claude/cascarellis-agreement`: Cascarelli's of Homer, live on cascarellisofhomer.com since today, $2,000 build fee paid outside the card buttons, $150 a month, with $15 one time on the first payment for the domain's first year (Kevin, 2026-12-06). The domain is not inside the monthly on this order: Kevin rebills $15 by hand each December for the renewal, and `domainNote` on the row says so on the page. Part 3 is the True North and Copper feed terms, reworded for the drinks lists. No `project` block. Client note updated at `glaze/clients/cascarellis.md`.
+
+New in the pay rail: an order can declare `firstInvoice: [{ name, label, amount }]`. `lib/monthly.js` adds each as a non-recurring line on the subscription Checkout, and the agreement page, the acceptance record and the webhook note say what the first payment comes to. Orders without the field are unchanged. Walked against a mock Stripe: $150 recurring plus $15 once for `cascarellis`, one line for `truenorth`. Catalog row in `glaze/catalog/web-bones.md`.
+
+Kevin: `clientLegal`, who signs and the client's email are TODO on the row. The December renewal is a hand invoice; set a reminder for 2027-12-06. There is no paper draft in contracts-private for this client, and `reconcile-facts.mjs` in glazedweb-admin was not run from this session.
+
+Status: open

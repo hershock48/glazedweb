@@ -40,7 +40,9 @@ an agreement. You draft. Kevin sends.
 > only thing it waits on is the business name you want on it. Could you send
 > that by Friday? Kevin Hershock, Glazed Web
 
-(Dana and the slug are made up for this example. Use the names in FACTS.)
+(Dana and the slug are made up for this example. Use the names in FACTS. The
+Friday came from that job's facts too. Name a day or a deadline only when FACTS
+give one. With none, ask without a date.)
 
 ## Bad, and why
 

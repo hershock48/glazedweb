@@ -93,7 +93,7 @@ Claude turns what you changed into lessons, and the loop above takes over
 **Lessons** (`lessons.md`) are your corrections written as one-line rules:
 never total the 99-cent fee on a shop's screens, demo boxes say "your", leave
 Square off the page. Each lesson goes only to the jobs it is about, and a
-lesson wins over anything in a card. Five are in there today, taken from
+lesson wins over anything in a card. The ones in there today are taken from
 things you said in earlier sessions.
 
 **Claude's notes on a client.** Add `--client gathering --notes` and the job
@@ -112,6 +112,49 @@ that one repo. A branch that is not merged comes down only when someone runs
 graphics card cannot train a model this size well. A rule trained in stays
 in after you change your mind, where a lesson is one line to edit. And
 Anthropic's terms restrict using Claude's writing to train other AI models.
+
+## Three things that keep the drafts good
+
+**They see work you approved.** A small model copies a good piece far better
+than it follows a list of rules. So when there is room, a job also carries one
+or two finished pieces you approved: a lead paragraph, a cost section, one
+finding. The model is told their facts belong to another business, and a job
+for a client never gets that client's own pieces. Client work stays on this
+computer, in `C:\ai-models\glazed-kit\private`, because the glazedweb repo is
+public. `--no-samples` leaves them out.
+
+**Every draft is checked for made-up facts.** After a draft is written, the
+runner looks up every number, price, date, day, time, phone number, link and
+name in it against the facts the job was given. This is plain matching with
+no model in it, so it cannot be talked around. Anything the facts do not give
+is listed under NOT IN YOUR FACTS, and the rewrite pass is told to replace it
+with the right fact or a placeholder. Names and small counts the facts do not
+use are listed apart, because they are often a fair reading. To check a draft
+by hand against a facts file:
+
+```
+C:\ai-models\glazed-kit\glazed check draft.md --facts notes.txt
+```
+
+What it cannot see is a wrong claim made of ordinary words ("you have no
+website"), or a real number attached to the wrong thing. Your read still
+counts.
+
+**The practice test.** Work you approved becomes test jobs: the same facts
+in, your piece as the answer. Each draft gets a score out of 100 for made-up
+facts, how many of your piece's facts it used, writing tells and length, and
+the table shows it beside the last run's score. When a lesson or a card
+changes, the test is run again and the number says whether the drafts got
+better or worse.
+
+```
+C:\ai-models\glazed-kit\glazed practice
+```
+
+It takes a few minutes and writes a report with every draft beside the piece
+you approved. The score counts what can be counted. It cannot judge taste, so
+the report is there to be read. How to add a case is in
+`practice/README.md`; how to add a sample is in `samples/README.md`.
 
 ## Which model does what
 
@@ -171,6 +214,23 @@ models: **they fill gaps with plausible things.** Read every draft against
 your facts before it goes anywhere, and give client copy a Claude pass once
 you are back online.
 
+The practice test's first runs, 2026-12-12, on Qwen3.8, each case written
+three times:
+
+- Handed complete facts, the drafts average 94 out of 100 across eight cases
+  cut from your letters, with nothing made up in any of them.
+- With facts left out on purpose, two of three first drafts of an email added
+  "by Friday", a deadline nobody set. It came from the email card's own
+  example. The made-up-facts check caught both and the rewrite took them out:
+  77 before the rewrite, 90 after. The card now says a deadline needs a fact,
+  and first drafts went from 77 to 84.
+- Samples did not move the score: 94 without them and 94 with. They did change
+  the layout. Cost sections took the price line and the short paragraph under
+  it, the way your letters set them. Twice a draft borrowed a phrase from a
+  sample ("section three"), and the check listed it. They are on because the
+  layout is closer to yours and the check catches what they leak. If a later
+  run shows them costing points, turn them off.
+
 ## What works offline, and what waits
 
 | Works with no internet | Waits for the connection |
@@ -220,6 +280,13 @@ The cards are short versions of rules that live in `glaze.md`,
 `glaze/intake.md`, `glaze/launch.md` and `glaze/brand.md`. When one of those
 changes, change the matching card in the same commit. Prices are never
 copied into a card; the runner reads `lib/pricing.js` each time.
+
+After a card, the house brief or a lesson changes, run the practice test
+(`node glaze/scripts/local.mjs practice --label "what changed"`) and put the
+score before and after in the pull request. A change that lowers it gets
+another look before it merges. When Kevin approves a new kind of piece, cut a
+practice case from it (`practice/README.md`), so the next change is measured
+against it too.
 
 When Kevin corrects something in a session and the correction is a rule, add
 it to `lessons.md` in the same pull request as the fix (the format is at the

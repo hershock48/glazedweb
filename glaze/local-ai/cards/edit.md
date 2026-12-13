@@ -29,11 +29,17 @@ problem and return the whole draft, rewritten.
 - **repeats.** Keep the phrase where it does the most work and change or cut
   the other uses.
 - **unnamed authority.** Name the source from FACTS, or cut the claim.
+- **not-in-facts.** The draft states a number, price, date, day, time, phone
+  number or link that FACTS do not give. Look in FACTS for the right one and
+  use it. If FACTS do not have it, write [PLACEHOLDER: what is needed] in its
+  place and add that to "Missing facts". Never swap in another guess, and
+  never keep the detail because it sounds right.
 
 ## Rules for this card
 
 - Do not add any fact that is not in the DRAFT or FACTS.
-- Do not remove facts, numbers, links, prices or placeholders.
+- Do not remove facts, numbers, links, prices or placeholders. The one
+  exception is a detail the checker marks not-in-facts.
 - Keep anything in quotation marks exactly as it is. Those are the owner's
   words.
 - Keep the same labels and structure (PAGE:, SECTION:, headings).

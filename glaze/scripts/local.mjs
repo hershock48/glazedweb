@@ -85,6 +85,8 @@ import { fileURLToPath } from "node:url";
 import { checkFacts, factLines, score, stripExamples } from "./lib/local-checks.mjs";
 import { parseList } from "./lib/lms-list.mjs";
 import { CLAIMS_SCHEMA, CLAIMS_SYSTEM, claimsUser, oursIn, readClaims, sentencesOf } from "./lib/claims.mjs";
+import { dayNotes, longDay } from "./lib/days.mjs";
+import { fitClient } from "./lib/client-fit.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -144,7 +146,7 @@ const MODELS = {
 const WRITE = { use: "qwen", big: "oss" };
 const CARDS = {
   letter: { ...WRITE, temp: 0.5, reserve: 6000, prose: true, facts: true, prices: true, what: "proposal letter to a cold prospect" },
-  reply: { ...WRITE, temp: 0.5, reserve: 4000, prose: true, facts: true, prices: true, what: "reply to a business that came to us" },
+  reply: { ...WRITE, temp: 0.5, reserve: 2500, prose: true, facts: true, prices: true, what: "reply to a business that came to us" },
   "site-copy": { ...WRITE, temp: 0.5, reserve: 6000, prose: true, facts: true, what: "words for a client's website" },
   email: { ...WRITE, temp: 0.4, reserve: 1500, prose: true, facts: true, prices: true, what: "email or text to a client or prospect" },
   intake: { ...WRITE, temp: 0.3, reserve: 3000, prose: true, facts: true, what: "questions for a new client" },
@@ -183,6 +185,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const todayLine = () => `Today's date: ${today()} (${longDay(new Date()).split(",")[0]})`;
 // Thrown, not process.exit(): exiting while a fetch handle is still closing trips a
 // libuv assertion on Windows ("UV_HANDLE_CLOSING"), seen on the first Qwen run.
 class Stop extends Error {}
@@ -210,6 +213,7 @@ async function menuPrices() {
     `- The Baker's Dozen (up to six pages, ordering or booking): $${u.dozen.build.toLocaleString("en-US")} build, $${u.dozen.monthly} a month.`,
     `- Custom Order: quoted by Kevin. Never put a number on it yourself.`,
     `- Online ordering: ${orderFeeSentence()}`,
+    `- The monthly fee covers hosting, security, backups, updates and small edits when they ask.`, // house.md
   ].join("\n");
 }
 
@@ -582,7 +586,8 @@ const samplesBlock = (list) => (list.length ? `${SAMPLE_HEAD}\n\n${list.map((s, 
 /** Compose and size one job: the request, the model it fits, the samples that had
  *  room. `run` and `practice` both come through here, so a practice score is a score
  *  for the same request a real run sends. */
-async function buildJob({ name, task, factFiles = [], factsText = "", slug = null, voice = false, withNotes = false, images = [], modelKey = null, ctx = null, useSamples = true, skipClients = null, context = "", say = console.log }) {
+async function buildJob(want) {
+  const { name, task, factFiles = [], factsText = "", slug = null, voice = false, withNotes = false, images = [], modelKey = null, ctx = null, useSamples = true, skipClients = null, context = "", days = null, clientRoom = 0, say = console.log } = want;
   const card = CARDS[name];
   // --model takes a key from `lms ls`; a key in the table keeps its measured memory
   // size and thinking setting, any other key gets --ctx or 8K.
@@ -597,7 +602,7 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
     facts.push(`From ${path.basename(f)}:\n${read(f)}`);
   }
   if (factsText) facts.push(factsText);
-  if (slug && fs.existsSync(path.join(CLIENTS, `${slug}.md`))) facts.push(`Client file glaze/clients/${slug}.md:\n${clientFacts(slug, voice)}`);
+  if (slug && fs.existsSync(path.join(CLIENTS, `${slug}.md`))) facts.push(`Client file glaze/clients/${slug}.md:\n${clientRoom ? fitClient(clientFacts(slug, voice), `${task}\n${factsText}\n${context}`, clientRoom, tokens) : clientFacts(slug, voice)}`);
   else if (slug && !withNotes) die(`No client file at glaze/clients/${slug}.md. Add --notes to use Claude's notes on ${slug}, or pass the facts with --facts.`);
   if (card.prices) facts.push(await menuPrices());
 
@@ -618,8 +623,12 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
 
   // What the made-up-facts check counts as given. The notes are left out of it on
   // purpose: the rule above says nothing goes in a draft that FACTS do not also say.
-  const head = `Today's date: ${today()}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(none given: use placeholders for every fact)"}`;
+  // Dates are worked out here, never by the model (lib/days.mjs says why).
+  const dates = days ?? dayNotes(task);
+  const head = `${todayLine()}${dates ? `\nTHE CALENDAR, worked out for you and correct. Say a day the way Kevin said it. Use a date from here only where he asks for one or gave one:\n${dates}` : ""}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(nothing on file. What Kevin says in TASK is fact, so use it. A placeholder is for what neither one gives.)"}`;
   const allowed = `${head}\n\nTASK:\n${task}`;
+  // The same without the client file, which says "Friday" somewhere and sets no deadline.
+  const asked = [dates, ...facts.filter((f) => !f.startsWith("Client file ")), task].join("\n\n");
   // The rules he taught himself are said again at the end: with 6,000 tokens of brief
   // above it, qwen passed over one in the system prompt (2026-12-16, "thank them by
   // name in the first line" came back as "Hi Sam, the site is live.").
@@ -638,6 +647,15 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
   // memory still holds a full page of copy.
   const reserveFor = (mm) => Math.min(card.reserve, Math.floor(mm.ctx * 0.45));
   const fits = (mm) => mm.ctx - base >= reserveFor(mm);
+  // A long client file is cut to what the job needs before the job is handed to the
+  // weaker writer. Not for a letter, which is made of everything on file.
+  if (!fits(m) && card.prose && name !== "letter" && slug && !clientRoom && !chosenByHand && fs.existsSync(path.join(CLIENTS, `${slug}.md`))) {
+    const room = m.ctx - reserveFor(m) - (base - tokens(clientFacts(slug, voice))) - 20;
+    if (room >= 1000) {
+      say(`The ${slug} file is long, so this job gets the parts that match it (about ${room.toLocaleString("en-US")} tokens).`);
+      return buildJob({ ...want, clientRoom: room });
+    }
+  }
   if (!fits(m) && card.big && !chosenByHand && fits(MODELS[card.big])) {
     const b = MODELS[card.big];
     say(`This job is about ${base.toLocaleString("en-US")} tokens, too big for ${m.key} at ${m.ctx}. Using ${b.key} at ${b.ctx}.`);
@@ -675,7 +693,7 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
   // Words the house brief, the card, its lessons and the notes use may name things in
   // a draft. Their figures may not (lib/local-checks.mjs says why).
   const vocab = [card.noHouse ? "" : house(), stripExamples(cardText(name)), lessonsFor(name), notes].join("\n");
-  return { name, card, m, system, user, userContent, facts, task, slug, picked, promptTokens, room: m.ctx - promptTokens, head, allowed, vocab };
+  return { name, card, m, system, user, userContent, facts, task, slug, picked, promptTokens, room: m.ctx - promptTokens, head, allowed, asked, vocab };
 }
 
 /** Write one job: load the model, draft, check the writing and the facts, rewrite
@@ -727,7 +745,7 @@ async function writeJob(job, { outFile, noEdit = false, seed = null, say = conso
   let passes = 0;
   const tally = (r) => (r.failed ? "DID NOT RUN, so this draft is unchecked" : `${r.hard} hard, ${r.check} to read`);
   const factTally = (f) => `${f.hard.length} not in your facts, ${f.read.length} to read`;
-  let fc = card.facts ? checkFacts(final, job.allowed, job.vocab) : null;
+  let fc = card.facts ? checkFacts(final, job.allowed, job.vocab, job.asked) : null;
   if (card.prose) {
     c = check(outFile, name);
     say(`  writing checker: ${tally(c)}`);
@@ -773,9 +791,14 @@ async function writeJob(job, { outFile, noEdit = false, seed = null, say = conso
         seed,
         signal,
       });
-      // A rewrite that comes back with no message left in it is worse than the draft
-      // it was fixing. Keep the draft and let the report name what is wrong with it.
-      if (!ed.text || (sentencesOf(ed.text).length === 0 && sentencesOf(final).length > 0)) {
+      // A rewrite that loses the message is worse than the draft it was fixing. Keep the
+      // draft and let the report name what is wrong with it. "Lost" is under half the
+      // words of the sentences nobody objected to, or under a quarter of the whole: a
+      // two-paragraph reply came back as "Tell her 2 weeks." (2026-12-16).
+      const size = (list) => list.join(" ").split(/\s+/).filter(Boolean).length;
+      const bodies = [final, ed.text].map((t) => sentencesOf(t.split(/\n[#*\s]*missing facts/i)[0]));
+      const sound = bodies[0].filter((s) => !claims?.some((x) => x.sentence === s));
+      if (!ed.text || (bodies[0].length && (!bodies[1].length || size(bodies[1]) < Math.max(size(sound) / 2, size(bodies[0]) / 4)))) {
         say("  that rewrite lost the message, so the draft before it stands.");
         break;
       }
@@ -783,7 +806,7 @@ async function writeJob(job, { outFile, noEdit = false, seed = null, say = conso
       passes = pass;
       fs.writeFileSync(outFile, final + "\n");
       c = check(outFile, name);
-      fc = checkFacts(final, job.allowed, job.vocab);
+      fc = checkFacts(final, job.allowed, job.vocab, job.asked);
       claims = await checkClaims(id, job, final, signal);
       say(`  after pass ${pass}: writing ${tally(c)}; facts ${factTally(fc)}; ${claimTally()}`);
     }
@@ -1351,7 +1374,7 @@ async function cmdCheck() {
   const slug = opt("client");
   if (!files.length && !slug) return;
   for (const x of files) if (!fs.existsSync(x)) die(`No facts file at ${x}`);
-  const allowed = [`Today's date: ${today()}`, ...files.map(read), slug ? clientFacts(slug, flag("voice")) : "", await menuPrices()].join("\n\n");
+  const allowed = [todayLine(), ...files.map(read), slug ? clientFacts(slug, flag("voice")) : "", await menuPrices()].join("\n\n");
   // Without --card, the words of every card count, so no card's own terms are flagged.
   const names = opt("card") ? [opt("card")] : Object.keys(CARDS);
   const vocab = [house(), ...names.map((n) => stripExamples(cardText(n)) + "\n" + lessonsFor(n))].join("\n");
@@ -1366,7 +1389,7 @@ async function cmdCheck() {
 
 export {
   API, CARDS, CLIENTS, FROM_SOURCE, KIT, MODELS, OUT_ROOT, PRIVATE, REPO, Stop,
-  buildJob, chat, clientFacts, ensureModel, kitDate, lessonsFor, lmsList, lmsWait, menuPrices, read, staleHours, today, tokens, writeJob,
+  buildJob, chat, clientFacts, ensureModel, kitDate, lessonsFor, lmsList, lmsWait, menuPrices, read, staleHours, today, todayLine, tokens, writeJob,
 };
 
 // The chat window imports this file for everything above. Only the terminal runs it.

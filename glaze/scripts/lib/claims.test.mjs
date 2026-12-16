@@ -20,3 +20,6 @@ test("our own wording passes whole, and a piece of a rule does not", () => {
   assert.equal(ours("When the build fee is paid, the site is yours in writing: the design and the code."), true);
   assert.equal(ours("The order page is connected to your register."), false);
 });
+test("a short claim is judged, a short courtesy is not", () => {
+  assert.deepEqual(sentencesOf("Hi Derek,\n\nOrdering is live. Payments work. Thanks again, Derek.\nTalk soon."), ["Ordering is live.", "Payments work."]);
+});

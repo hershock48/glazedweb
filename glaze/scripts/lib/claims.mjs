@@ -7,9 +7,9 @@
  * ones nothing supports. Reading is an easier job than writing, and it is a fresh
  * conversation, so it is not defending what it wrote.
  *
- * It is a reader, not proof. Measured 2026-12-16 on Qwen3.8 over 33 short drafts with
- * known answers, 16 of them used to tune the prompt: 18 of 18 invented
- * statements caught, 4 false alarms in 55 sound sentences, about a second a draft.
+ * It is a reader, not proof. Measured 2026-12-16 on Qwen3.8 over 42 short drafts with
+ * known answers, 25 of them used to tune the prompt: 22 of 22 invented
+ * statements caught, 5 false alarms in 61 sound sentences, about a second a draft.
  * On longer pieces and stranger inventions, expect less. claims.test.mjs covers the
  * parts that do not need a model.
  */
@@ -22,7 +22,8 @@ export function sentencesOf(text) {
     .map((l) => l.replace(/^\s*(?:[-*#>•]+|\d+\.|[A-Z][A-Z ]{2,}:)\s*/, "").replace(/\*\*/g, "").trim())
     .flatMap((l) => l.split(/(?<=[.!?])\s+(?=["'A-Z[])/))
     .map((s) => s.trim())
-    .filter((s) => s.split(/\s+/).length > 3 && !s.endsWith("?") && !/^kevin hershock/i.test(s) && !/^\[[^\]]*\]\.?$/.test(s));
+    // "Ordering is live." is three words and a claim. "Thanks again, Derek." is not.
+    .filter((s) => (s.split(/\s+/).length > 3 || /\b(?:is|are|was|were|has|have|had|works?|went|goes|opens?|closes?|starts?|ends?)\b/i.test(s)) && !s.endsWith("?") && !/^kevin hershock/i.test(s) && !/^\[[^\]]*\]\.?$/.test(s));
 }
 
 /** Is a sentence one of ours, word for word? Whole sentences only: matched anywhere in
@@ -40,12 +41,12 @@ export function oursIn(text) {
 
 export const CLAIMS_SYSTEM = `You check a draft before it is sent. You get GIVEN, which is everything the writer was told, and the DRAFT as numbered sentences.
 
-List the number of every sentence that tells the reader something as a fact that GIVEN does not say: what was built, what is finished, what the client did, sent, has or wants, what is wrong with their business, when something happens, why something is needed.
+List the number of every sentence that tells the reader something as a fact that GIVEN does not say: what was built, what is started, drafted, ready or finished, what the client did, sent, has or wants, what is wrong with their business, when something happens, why something is needed.
 
 Do not list a sentence that only:
 - says what GIVEN says in other words, or follows directly from it
 - asks for something, says how to send it ("a phone picture is fine"), makes an offer, or says a general thank you (a thank you for something GIVEN never says they did is listed)
-- says what we will do next with something they sent, or that we are working on their site
+- says what we will do next with something they sent, or that we need it for their site
 - gives a date that GIVEN gives in another form
 - says we looked them up or built a demo, when GIVEN has a finding or a demo
 - says how Glazed Web works in general: its prices, who owns the site, that we fix problems

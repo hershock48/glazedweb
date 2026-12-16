@@ -49,7 +49,9 @@ Double-click **Glazed Web** on the desktop and type what you need:
 
 It works out whether you want something new written, a change to the last
 draft, or an answer. It finds the client by name and adds their file. When a
-name is in more than one file, like Katy, it asks which one. The first
+name is in more than one file, like Katy, it asks which one. When a client is
+only mentioned (a new lead writes "we saw the site you did for DeVine"), it asks
+whether the piece is for them, and keeps their file closed if it is not. The first
 message of the day takes about 20 seconds while the model loads; after that a
 short email takes 4 to 20 seconds and a whole letter takes under a minute.
 
@@ -57,11 +59,20 @@ On every draft:
 
 - **Copy** puts it on the clipboard. Nothing is ever sent for you.
 - **Edit it myself** saves your version beside the draft. Claude reads the two
-  together when you say "learn from my drafts".
+  together when you say "learn from my drafts". What you put in your version
+  counts as true for the rest of that chat.
 - The two boxes at the top change the kind of piece or the client, and it
   writes it again.
 - Under the draft it lists what it still needs from you and anything it said
   that nobody told it.
+
+**Days and dates** are worked out by the program, never by the model. "Tomorrow"
+and "friday" count from the day you typed them, and a weekday that does not match
+its date is flagged. A deadline you did not set is flagged too.
+
+**Long client files.** DeVine's file is too long for the better writer, so the
+program picks the parts that match what you asked. If it misses something you
+know is in there, say it in the chat.
 
 **Teaching it.** Point at something you typed, choose "Make this a rule", and
 every matching job follows it from then on, with or without the internet. The
@@ -182,8 +193,8 @@ ordinary words. Asked to tell someone their site was live, a draft added that
 "ordering is connected to your register". So the model also reads its own draft
 back, one sentence at a time, and names what nobody told it
 (`glaze/scripts/lib/claims.mjs`). The rewrite takes those out, and whatever is
-left is listed under the draft. On 33 short test drafts it caught all 18
-invented statements and wrongly questioned 4 of 55 good sentences.
+left is listed under the draft. On 33 short test drafts it caught all 22
+invented statements and wrongly questioned 5 of 61 good sentences.
 
 It is still a model reading, so it can miss one, and neither check sees a real
 number attached to the wrong thing. Your read still counts.

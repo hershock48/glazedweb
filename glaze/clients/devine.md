@@ -9,9 +9,10 @@ Repo: `devine`.
 
 ## Terms
 
-None yet. Prospect. The proposal lives at the root of `devine.glazedweb.com`,
-the concept site at `/demo`. A meeting with the owner is set for late August
-2026; the build and the IRIS research below are the material for it.
+A client, live at `devinesflowersandbotanicals.com` (checked 2026-12-07). Orders on
+the website are paid by card only. The price and what is paid are not in this file:
+ask Kevin. The entries below stop in September 2026 and some were written before
+launch, so a fee, a price or an open item in them may have changed since.
 
 ## Decisions on file
 

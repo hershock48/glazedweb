@@ -28,6 +28,8 @@ someone who already asked. Write a reply to what they asked.
 
 ## Rules for this card
 
+- An email opens "Hi" and their first name on its own line when FACTS or TASK give
+  one, and closes "Kevin Hershock, Glazed Web". No subject line unless asked.
 - No question headline. No audit section. No "three questions to ask any
   vendor".
 - Shorter than a cold letter. If a paragraph is there to persuade rather

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildIndex, findClients, fitHistory, splitDraft, titleFrom } from "./chat-sort.mjs";
+import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./chat-sort.mjs";
 
 // The real client files, so a new one that breaks the matching fails here.
 const dir = new URL("../../clients/", import.meta.url);
@@ -69,4 +69,41 @@ test("a long chat keeps its newest messages and starts with Kevin", () => {
 test("a chat is named from its first message", () => {
   assert.equal(titleFrom("  hi  there "), "hi there");
   assert.ok(titleFrom("a ".repeat(60)).length <= 49);
+});
+
+const LEAD = "got this, what do i say back\n\nHi Kevin, we saw the site you did for DeVine and love it. We run a small greenhouse in Albion, do you do sites for places like us? What does it run and how long does it take?\n\n- Marlene, Duck Lake Greenhouse";
+test("a client named only in what he pasted is not who it is for", () => {
+  const { own, pasted } = ownWords(LEAD);
+  assert.deepEqual(find(own), {});
+  assert.equal(find(pasted).sure, "devine");
+  assert.equal(find(ownWords("katy at devine sent this\n\n" + LEAD.split("\n\n")[1] + " We need it done before the spring rush.").own).sure, "devine");
+  assert.equal(ownWords("tell derek\nthe menu is up").own, "tell derek\nthe menu is up");
+});
+test("a person the client's file has never heard of is a stranger to it", () => {
+  const devine = index.find((c) => c.slug === "devine");
+  assert.equal(strangerTo("text tony that we did the devine site and hed love one", devine), "Tony");
+  for (const said of ["email devine about the photos", "write devine a note about the photos", "email katy at devine", "text sam at devine the new price", "write an email to devines about mothers day", "tell them the devine page is up", "ask the owner of devine for photos", "write a short note for devine"]) assert.equal(strangerTo(said, devine), null, said);
+});
+test("one block of code comes out ready to paste", () => {
+  assert.equal(bareCode("```html\n<b>hi</b>\n```"), "<b>hi</b>");
+  assert.equal(bareCode("```html\n<b>hi</b>"), "<b>hi</b>");
+  assert.equal(bareCode("Two files.\n```css\na{}\n```"), "Two files.\n```css\na{}\n```");
+  assert.deepEqual(splitDraft("x\n\nMissing facts\n- the hours\n```").missing, ["the hours"]);
+});
+test("the missing list is cut off the draft when it is all on one line", () => {
+  assert.deepEqual(splitDraft("Hi Katy.\n\nMissing facts: the time"), { body: "Hi Katy.", missing: ["the time"] });
+  assert.equal(splitDraft("We found the missing facts about your shop.").missing.length, 0);
+});
+test("asking it to send is told apart from asking for a note", () => {
+  for (const s of ["can you send that to derek for me", "email it to sam", "send it", "ok send that over to katy", "perfect, text that to him?"]) assert.equal(asksToSend(s), true, s);
+  for (const s of ["send derek a note that the menu is up", "email sam that the site is live", "send him something nice", "text it like a friend would", "email that we are closed friday", "send it to derek but shorter and add the price"]) assert.equal(asksToSend(s), false, s);
+});
+test("a run-on 'Missing facts None' never reaches the clipboard", () => {
+  assert.deepEqual(splitDraft("Hi Pat. Kevin Hershock, Glazed Web Missing facts None"), { body: "Hi Pat. Kevin Hershock, Glazed Web", missing: [] });
+});
+test("a pasted email is found without a blank line before it", () => {
+  const r = ownWords("got this, what do i say back. Hi Kevin, we saw the site you did for DeVine and love it.\nDo you do greenhouses?");
+  assert.equal(r.own, "got this, what do i say back.");
+  assert.equal(find(r.pasted).sure, "devine");
+  assert.equal(find(ownWords("devine sent this: hey kevin can you fix the hours").own).sure, "devine");
 });

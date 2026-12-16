@@ -35,10 +35,11 @@ import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   CARDS, CLIENTS, FROM_SOURCE, KIT, MODELS, OUT_ROOT, PRIVATE, Stop,
-  buildJob, chat, clientFacts, ensureModel, kitDate, lmsList, lmsWait, menuPrices, read, staleHours, today, tokens, writeJob,
+  buildJob, chat, clientFacts, ensureModel, kitDate, lmsList, lmsWait, menuPrices, read, staleHours, today, todayLine, tokens, writeJob,
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
-import { buildIndex, findClients, fitHistory, splitDraft, titleFrom } from "./lib/chat-sort.mjs";
+import { calendar, dayNotes } from "./lib/days.mjs";
+import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const PORT = Number(process.env.GLAZED_CHAT_PORT) || 4417;
@@ -70,7 +71,11 @@ const okId = (id) => /^[0-9]{8}-[0-9a-f]{8}$/.test(id || "");
 const chatFile = (id) => path.join(CHATS, `${id}.json`);
 function loadChat(id) {
   if (!okId(id) || !fs.existsSync(chatFile(id))) throw new Stop("That chat is not here any more.");
-  return JSON.parse(fs.readFileSync(chatFile(id), "utf8"));
+  try {
+    return JSON.parse(fs.readFileSync(chatFile(id), "utf8"));
+  } catch {
+    throw new Stop("That chat's file cannot be read, so it will not open.");
+  }
 }
 function saveChat(c) {
   c.updated = new Date().toISOString();
@@ -144,7 +149,7 @@ function asMessages(list, draftChars = 1500) {
     const role = m.role === "you" ? "user" : "assistant";
     const t = m.yours || m.text;
     let content = t;
-    if (m.role === "draft") content = `[The draft you wrote: ${KINDS[m.card]}]\n${t.length > draftChars ? t.slice(0, draftChars) + " [...]" : t}`;
+    if (m.role === "draft") content = `[The draft you wrote${m.yours ? ", with Kevin's own changes in it. What it says is true" : ""}: ${KINDS[m.card]}]\n${t.length > draftChars ? t.slice(0, draftChars) + " [...]" : t}`;
     if (m.files?.length) content += `\n[He attached: ${m.files.map((f) => f.name).join(", ")}]`;
     if (out.length && out.at(-1).role === role) out.at(-1).content += `\n\n${content}`;
     else out.push({ role, content });
@@ -188,6 +193,12 @@ async function sortMessage(c, last, id, signal) {
   }
 }
 
+/** The draft he last put in his own words. Saving it says every line of it is right. */
+const hisDraft = (c) => c.messages.findLast((m) => m.role === "draft" && m.yours);
+/** His day words, in what he typed and in his own version of a draft, each counted
+ *  from the day it was written. */
+const hisDays = (c) => [...new Set(c.messages.map((m) => ({ ...m, text: m.role === "you" ? m.text : m.yours })).filter((m) => m.text).map((m) => dayNotes(m.text, new Date(m.when || Date.now()))).filter(Boolean))].join("\n");
+
 /** Everything Kevin typed or attached. His words are facts. The models' words are
  *  not, and are left out here on purpose. */
 function whatHeSaid(c, last) {
@@ -195,6 +206,10 @@ function whatHeSaid(c, last) {
   const said = his.filter((m) => m !== last && m.text).map((m) => `- ${m.text.replace(/\n+/g, "\n  ")}`);
   const parts = said.length ? [`What Kevin said earlier in this conversation:\n${said.join("\n")}`] : [];
   for (const m of his) for (const f of m.files || []) if (f.text) parts.push(`From the file ${f.name}:\n${f.text}`);
+  // Left out, "shorter" after his own edit took the price he had typed back out
+  // (2026-12-16).
+  const own = hisDraft(c);
+  if (own) parts.push(`A draft Kevin corrected himself. Everything it says is true:\n${own.yours}`);
   return parts.join("\n\n");
 }
 
@@ -226,11 +241,22 @@ async function answer(c, { forced, signal, put }) {
   // the chat is already about. A first name alone never moves a chat to another client.
   let slug = forced && "client" in forced ? forced.client : null;
   let unsure = null;
+  let named = null; // a client this message named in passing, in a lot of words
   if (!(forced && "client" in forced)) {
-    const f = findClients(last.text, index);
+    const { own, pasted } = ownWords(last.text);
+    const f = findClients(own, index);
+    const inPaste = !f.sure && !f.maybe && pasted ? findClients(pasted, index) : {};
     if (f.sure && !(f.who && c.client)) slug = f.sure;
     else if (c.client) slug = c.client;
     else if (f.maybe) unsure = f;
+    else if (inPaste.sure || inPaste.maybe) unsure = { maybe: inPaste.maybe || [inPaste.sure], named: true };
+    if (slug && slug !== c.client && own.split(/\s+/).length >= 25) named = slug;
+    // Named, and still maybe not who it is for.
+    const to = slug && slug !== c.client && !f.who && strangerTo(own, index.find((x) => x.slug === slug));
+    if (to) {
+      unsure = { maybe: [slug], to };
+      slug = null;
+    }
   }
 
   const prev = c.messages.findLast((m) => m.role === "draft");
@@ -238,7 +264,7 @@ async function answer(c, { forced, signal, put }) {
   // Only when nothing was asked since: "Write it with blanks" in a chat that already
   // has a draft is about the new request, not that one.
   const redo = Boolean(forced?.card && prev && c.messages.indexOf(prev) > c.messages.indexOf(last));
-  let want = forced?.card ? { want: "write", piece: forced.card } : null;
+  let want = forced?.card ? { want: "write", piece: forced.card } : prev && asksToSend(last.text) ? { want: "talk", piece: null } : null;
   if (!want) {
     const id = await ensureModel(QWEN.key, QWEN.ctx, progress);
     status("Reading");
@@ -247,18 +273,26 @@ async function answer(c, { forced, signal, put }) {
   if (want.want === "change" && !prev) want = { want: "talk", piece: null };
   const card = want.want === "change" ? prev.card : want.piece || "email";
 
+  // A reply goes to a business that came to us, and most of those are new. A client named
+  // somewhere in a long message is as likely the one they liked as the one who wrote.
+  if (card === "reply" && named && slug === named) {
+    unsure = { maybe: [named], to: true };
+    slug = null;
+  }
   if (want.want === "write" && unsure) {
     return {
       role: "ask",
-      text: `${unsure.who ? `${unsure.who} is in more than one client's file` : "That could be more than one client"}. Which one is this for?`,
-      choices: [...unsure.maybe.map((s) => ({ client: s, label: titleOf(s, index) })), { client: null, label: "None of these" }],
+      text: unsure.maybe.length === 1
+        ? `${titleOf(unsure.maybe[0], index)} is named in ${unsure.to ? "that" : "what you pasted"}. Is this going to them, or to someone else? If it is someone else, I will leave their file closed.`
+        : `${unsure.who ? `${unsure.who} is in more than one client's file` : "That could be more than one client"}. Which one is this for?`,
+      choices: [...unsure.maybe.map((s) => ({ client: s, label: titleOf(s, index) })), { client: null, label: unsure.maybe.length === 1 ? "Someone else" : "None of these" }],
     };
   }
   // A proposal letter is made of what we found. Asked for one with nothing to go on,
   // the model borrowed a finding from the card's own example and told a diner that
   // its website link was broken (2026-12-16). So it asks once, then does as told.
   const justAsked = c.messages[c.messages.indexOf(last) - 1]?.choices?.some((x) => x.go === "letter");
-  if (want.want === "write" && card === "letter" && !slug && !forced?.card && !justAsked && !last.files?.length && tokens(last.text) < 60) {
+  if (want.want === "write" && card === "letter" && !slug && !forced?.card && !justAsked && !last.files?.length && last.text.split(/\s+/).length <= 16) {
     return {
       role: "ask",
       text: "A proposal letter is built on what we found, and I have nothing on this business yet. Type what you know: the owner's name, what is wrong with how customers find them online and when you checked, the price, and the demo address if there is one. Or I can write it with blanks for you to fill in.",
@@ -268,7 +302,9 @@ async function answer(c, { forced, signal, put }) {
   // A change stays with the draft's client. "Add a line about the gathering on Friday"
   // is a sentence, and swapping the file would put another business's prices in FACTS.
   if (want.want === "change" && !forced) slug = prev.client;
-  if (slug) c.client = slug;
+  // A question about a named client may look in its file either way. Only Kevin reads it.
+  if (want.want === "talk" && !slug && unsure?.maybe.length === 1) slug = unsure.maybe[0];
+  else if (slug) c.client = slug;
   if (want.want === "talk") return talk(c, last, { slug, index, put, progress, signal });
 
   const changing = want.want === "change";
@@ -283,7 +319,8 @@ async function answer(c, { forced, signal, put }) {
         : asked[0] || "Use the attached file."),
     factsText: whatHeSaid(c, last),
     slug,
-    context: changing ? `THE DRAFT KEVIN READ (change this one. A fact in it that FACTS and Kevin's words do not give is not a fact.)\n\n${prev.yours || prev.text}` : "",
+    days: hisDays(c),
+    context: changing && prev === hisDraft(c) ? "THE DRAFT KEVIN READ is the one above that he corrected himself. Change that one, and keep the facts he put in it." : changing ? `THE DRAFT KEVIN READ (change this one. A fact in it that FACTS and Kevin's words do not give is not a fact.)\n\n${prev.yours || prev.text}` : "",
     useSamples: !changing,
     say() {},
   });
@@ -316,7 +353,7 @@ async function answer(c, { forced, signal, put }) {
   if (!missing.length) missing.push(...new Set([...text.matchAll(/\[PLACEHOLDER:\s*([^\]]+)\]/g)].map((m) => m[1].trim())));
   return {
     role: "draft",
-    text,
+    text: card === "code" ? bareCode(text) : text,
     card,
     client: slug,
     asked,
@@ -345,8 +382,10 @@ function draftPath(card, slug, text) {
 async function talk(c, last, { slug, index, put, progress, signal }) {
   const system = read(path.join(PAGE, "talk.md")).trim();
   const taught = rules().map((r) => `- ${r.text}`).join("\n");
+  const days = hisDays(c);
   const onFile = [
-    `Today's date: ${today()}`,
+    todayLine(),
+    days,
     `Clients with a file: ${index.map((x) => x.title).join(", ")}.`,
     await menuPrices(),
     taught && `Rules Kevin taught you:\n${taught}`,
@@ -354,7 +393,7 @@ async function talk(c, last, { slug, index, put, progress, signal }) {
     ...c.messages.flatMap((x) => (x.files || []).filter((f) => f.text).map((f) => `The file ${f.name} that Kevin attached:\n${f.text}`)),
   ].filter(Boolean).join("\n\n");
   const RESERVE = 1400;
-  const full = `${system}\n\nWHAT YOU HAVE ON FILE:\n\n${onFile}`;
+  const full = `${system}\n\nWHAT YOU HAVE ON FILE:\n\n${onFile}\n\nThe calendar, for any question about a day or a date. It is correct:\n${calendar(new Date())}`;
   const need = tokens(full) + tokens(last.text) + RESERVE;
   // A long client file or attachment goes to the model with more room. The 600 is for
   // a little of the conversation before it.
@@ -371,7 +410,7 @@ async function talk(c, last, { slug, index, put, progress, signal }) {
     signal,
   });
   if (!r.text) throw new Stop("The model came back with nothing. Send it again.");
-  const given = `${onFile}\n\n${c.messages.map((x) => (x.role === "you" ? x.text : "")).join("\n")}`;
+  const given = `${onFile}\n\n${c.messages.map((x) => (x.role === "you" ? x.text : x.yours || "")).join("\n")}`;
   const fc = checkFacts(r.text, given, "");
   return { role: "talk", text: r.text, notGiven: fc.hard.map((h) => ({ what: h.kind, shown: h.shown })), dropped, cut: r.finish === "length" };
 }
@@ -490,7 +529,7 @@ async function send(req, res) {
     if (!c.messages.some((m) => m.role === "you")) throw new Stop("There is nothing to write again yet.");
     if (c.messages.at(-1).role === "ask") c.messages.pop();
     forced = {};
-    if (KINDS[b.forced.card]) forced.card = b.forced.card;
+    if (Object.hasOwn(KINDS, b.forced.card)) forced.card = b.forced.card;
     if ("client" in b.forced) c.client = forced.client = clientList().some((x) => x.slug === b.forced.client) ? b.forced.client : null;
   } else {
     const text = String(b.text || "").trim();
@@ -551,6 +590,10 @@ const FILES = {
   "/icon.svg": ["icon.svg", "image/svg+xml"],
 };
 
+// Read once. An update can land while this is running, and a new page talking to the old
+// program is a fault nobody could explain. Both change together at the next start.
+const PAGES = Object.fromEntries(Object.entries(FILES).map(([p, [file, type]]) => [p, { type, body: fs.readFileSync(path.join(PAGE, file)) }]));
+
 const server = http.createServer(async (req, res) => {
   const reply = (code, data) => {
     if (res.headersSent) return res.end();
@@ -565,15 +608,15 @@ const server = http.createServer(async (req, res) => {
   // any page in the browser could have sent it.
   const url = URL.parse(req.url, HOME);
   if (!url) return reply(400, { error: "That is not an address here." });
-  const f = FILES[url.pathname];
+  const f = Object.hasOwn(PAGES, url.pathname) && PAGES[url.pathname];
   if (f && req.method === "GET") {
     res.writeHead(200, {
-      "content-type": f[1],
+      "content-type": f.type,
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     });
-    return res.end(fs.readFileSync(path.join(PAGE, f[0])));
+    return res.end(f.body);
   }
   if (req.headers["x-glazed"] !== "1") return reply(403, { error: "Not for you." });
   lastSeen = Date.now();

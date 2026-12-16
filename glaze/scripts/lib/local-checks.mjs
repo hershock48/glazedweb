@@ -23,7 +23,7 @@
  * a sample is flagged like any other.
  *
  * TWO LEVELS, the same two the writing checker uses.
- *   hard  a price, a figure over twelve, a date, a day of the week, a clock time,
+ *   hard  a price, a figure over twelve, a date, a day ("Friday", "tomorrow"), a clock time,
  *         a phone number, an email address, or a link to a site the request never
  *         names. These are facts or they are wrong.
  *   read  a name the request never uses, a small count ("3 pages", "two sites"),
@@ -76,7 +76,7 @@ const flat = (s) => tidy(s).toLowerCase().replace(/https?:\/\//g, "").replace(/\
  *  absent), no bracketed placeholders, no list numbering, no markdown marks. */
 export function bodyOf(draft) {
   return tidy(draft)
-    .split(/\n#*\s*\**missing facts\**:?\s*\n/i)[0]
+    .split(/\n#*\s*\**missing facts(?:\**:|\**\s*\n)/i)[0]
     .replace(/\[[^\]\n]*\]/g, " ")
     .replace(/^\s*(?:[-*>]\s*)*\(?0?\d{1,2}[.)]\s+/gm, "")
     .replace(/[*_`]/g, "");
@@ -146,6 +146,10 @@ export function facts(text, { loose = false } = {}) {
     if (/^may$/i.test(mo) && !d && !y && !loose) return;
     date(monthOf(mo), d, y, m);
   });
+
+  // A day by reference. "This week" is left out: it is too often a manner of speaking.
+  // "Today" can be one too, so it is only ever something to read.
+  take(/\b(today|tom+or+ow|tmrw|tmr|tmw|yesterday|tonight|last night|(?:next|last) (?:week|month))\b/gi, (m) => put(`when:${/^t(?:om|m)/i.test(m) ? "tomorrow" : m.toLowerCase()}`, "day", m));
 
   // Days of the week. In a draft, the full word or an abbreviation that is plainly
   // one ("Mon-Fri", "Thurs."). "Sat" and "Sun" alone are ordinary words.
@@ -247,11 +251,15 @@ function given(allowed, vocab) {
   const a = facts(allowed, { loose: true });
   const v = facts(vocab, { loose: true });
   const keys = new Set(a.keys());
+  // Today's date is in every request, and that must not make today's weekday a given:
+  // "tomorrow" written as "Wednesday" on a Wednesday passed clean (2026-12-16).
+  const said = facts(allowed.replace(/^Today's date:.*$/gm, ""), { loose: true });
+  for (const k of a.keys()) if (k.startsWith("day:") || k.startsWith("when:")) if (!said.has(k)) keys.delete(k);
   for (const k of [...a.keys(), ...v.keys()]) if (k.startsWith("word:")) keys.add(`num:${k.slice(5)}`);
   for (const k of a.keys()) {
     if (k.startsWith("num:")) keys.add(`word:${k.slice(4)}`);
     if (k.startsWith("date:")) keys.add(`month:${k.slice(5, 7)}`);
-    if (k.startsWith("full:")) {
+    if (k.startsWith("full:") && said.has(k)) {
       const [y, m, d] = k.slice(5).split("-").map(Number);
       keys.add(`day:${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`);
     }
@@ -273,13 +281,32 @@ function supported(item, g) {
   if (key.startsWith("email:")) return g.flatAllowed.includes(key.slice(6)) ? "yes" : "hard";
   if (key.startsWith("full:")) return "yes"; // its day and year are checked on their own keys
   if (g.keys.has(key)) return "yes";
+  if (key === "when:today") return "read";
   return item.kind === "count" ? "read" : "hard";
 }
 
-/** The made-up-facts check. Returns the draft's details the request does not give. */
-export function checkFacts(draft, allowed, vocab = "") {
+/** The made-up-facts check. Returns the draft's details the request does not give.
+ *  `asked` is the request without the client file. With it, "by Friday" has to come from
+ *  there: a long file has every day of the week in it, and an email to DeVine's got a
+ *  deadline nobody set because its file says "Friday" (2026-12-16). */
+export function checkFacts(draft, allowed, vocab = "", asked = null) {
   const g = given(allowed, vocab);
   const hard = [], read = [];
+  // "Friday, December 19" when the 19th is a Saturday is wrong whoever said each half.
+  const thisYear = Number((allowed.match(/^Today's date: (\d{4})/m) || [])[1]) || 0;
+  for (const m of bodyOf(draft).matchAll(new RegExp(`\\b${DAY_FULL},? (?:the )?${MONTH}\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? (\\d{4}))?`, "g"))) {
+    const years = m[4] ? [Number(m[4])] : thisYear ? [thisYear, thisYear + 1] : [];
+    const month = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    if (years.length && !years.some((y) => DAYS[new Date(Date.UTC(y, month, Number(m[3]))).getUTCDay()] === m[1].slice(0, 3).toLowerCase())) hard.push({ key: `match:${m[0]}`, kind: "day and date that do not match", shown: m[0] });
+  }
+  if (asked !== null) {
+    const his = given(asked, "").keys;
+    for (const m of bodyOf(draft).matchAll(new RegExp(`\\b(?:by|before|no later than) (?:(?:this|next|the end of) )?(${DAY_FULL}|tomorrow|tonight|(?:next|this) (?:week|month)|the end of (?:the )?(?:day|week|month))\\b`, "gi"))) {
+      const day = new RegExp(`^${DAY_FULL}$`, "i").test(m[1]);
+      const ok = day ? his.has(dayKey(m[1])) : flat(asked).includes(m[1].toLowerCase()) || his.has(`when:${m[1].toLowerCase()}`);
+      if (!ok && !hard.some((h) => h.shown === m[0])) hard.push({ key: `by:${m[1].toLowerCase()}`, kind: "deadline", shown: m[0] });
+    }
+  }
   for (const item of facts(draft).values()) {
     const s = supported(item, g);
     if (s === "hard") hard.push({ key: item.key, kind: item.kind, shown: item.shown });

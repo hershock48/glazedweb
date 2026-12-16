@@ -50,6 +50,7 @@ export function buildIndex(files) {
     }
     return { slug, title, names: [...names], people };
   });
+  for (const c of index) c.ordinary = lower;
   // A first name in many files is a town, a product or one of us.
   const count = {};
   for (const c of index) for (const n of c.people) count[n] = (count[n] || 0) + 1;
@@ -82,16 +83,51 @@ export function findClients(message, index) {
   return {};
 }
 
+/** His own words in a message, and what he pasted under or over them. An email from a
+ *  stranger that said "we saw the site you did for DeVine" opened DeVine's file, and
+ *  DeVine's details went into the reply to the stranger (2026-12-16). */
+export function ownWords(message) {
+  // "Hi Kevin" is never Kevin talking, wherever on the line it starts.
+  const hi = message.search(/\b(?:hi|hey|hello|dear|good (?:morning|afternoon|evening))[ ,]+(?:there[ ,]+)?(?:kevin|glazed ?web|mr\.? hershock)\b/i);
+  if (hi >= 0) return { own: message.slice(0, hi).trim(), pasted: message.slice(hi) };
+  const paras = message.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+  const count = (p) => p.split(/\s+/).length;
+  if (paras.length < 2 || count(message) < 30) return { own: message, pasted: "" };
+  const ends = [paras[0], ...(count(paras.at(-1)) <= 20 && !/^(?:-|~|thanks|thank you|best|sincerely|regards|sent from)/i.test(paras.at(-1)) && paras.length > 2 ? [paras.at(-1)] : [])].filter((p) => count(p) <= 30 && !/^(?:hi|hey|hello|dear)\b/i.test(p));
+  return { own: ends.join("\n"), pasted: paras.filter((p) => !ends.includes(p)).join("\n") };
+}
+
+/** Who he is writing to, when it is plainly someone the client's file has never heard
+ *  of: "text tony that we did the devine site" is not a piece for DeVine's. */
+export function strangerTo(message, client) {
+  const m = plain(message);
+  const known = new Set([...client.people, ...client.names.flatMap((n) => n.split(" "))]);
+  const hit = [...m.matchAll(/\b(?:(?:email|text|note|letter|reply|message) (?:to|for)|text|email|tell|ask|thank|remind|write) ([a-z]{3,})\b(?! (?:at|from|of|with) )/g)].map((x) => x[1]).find((w) => !client.ordinary.has(w) && !known.has(w));
+  return hit ? hit.charAt(0).toUpperCase() + hit.slice(1) : null;
+}
+
+/** "Can you send that to Derek" about a draft already written. It cannot send, and has to
+ *  say so: it wrote Derek a new email instead (2026-12-16). "Send Derek a note that the
+ *  menu is up" is an ordinary request. */
+export const asksToSend = (message) => /^\W*(?:ok(?:ay)?|great|perfect|good|now|please|can you|could you|will you|go ahead and|and|,|\s)*\b(?:send|email|text) (?:it|that|this)(?: (?:over|off|out|now))?(?: (?:to|for) [\w' ]{1,30})?[\s?.!]*$/i.test(message);
+
 /** A draft in two parts: the piece itself, and what it says it was missing. */
 export function splitDraft(text) {
-  const at = text.search(/(?:^|\n)[#*\s]*missing facts[*:\s]*(?:\n|none\b|$)/i);
+  text = text.replace(/[\s#*]*\bmissing facts[*:\s]*none\.?\**\s*$/i, "");
+  const at = text.search(/(?:^|\n)[#*\s]*missing facts(?:\s*\**:|[*\s]*(?:\n|none\b|$))/i);
   if (at < 0) return { body: text.trim(), missing: [] };
   const rest = text.slice(at).replace(/^[#*\s]*missing facts[*:\s]*/i, "");
   const missing = rest
     .split("\n")
     .map((l) => l.replace(/^\s*(?:[-*\u2022]|\d+\.)\s*/, "").replace(/^\[PLACEHOLDER:\s*(.*)\]$/i, "$1").trim())
-    .filter((l) => l && !/^none\.?$/i.test(l));
+    .filter((l) => l && !/^none\.?$/i.test(l) && !/^```/.test(l));
   return { body: text.slice(0, at).replace(/\s*-{3,}\s*$/, "").trim(), missing };
+}
+
+/** Code as it will be pasted: without the ``` marks around it, when all of it is one block. */
+export function bareCode(text) {
+  const m = text.trim().match(/^```[\w-]*\n([\s\S]*?)\n?(?:```)?$/);
+  return m && !m[1].includes("```") ? m[1] : text;
 }
 
 /** The newest messages that fit in `room`, and whether any were left behind. */

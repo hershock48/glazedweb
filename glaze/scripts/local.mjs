@@ -84,7 +84,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { checkFacts, factLines, score, stripExamples } from "./lib/local-checks.mjs";
 import { parseList } from "./lib/lms-list.mjs";
-import { CLAIMS_SCHEMA, CLAIMS_SYSTEM, claimsUser, readClaims, sentencesOf } from "./lib/claims.mjs";
+import { CLAIMS_SCHEMA, CLAIMS_SYSTEM, claimsUser, oursIn, readClaims, sentencesOf } from "./lib/claims.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -685,10 +685,10 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
  *  run, which is never the same as finding nothing. */
 async function checkClaims(id, job, draft, signal) {
   // Wording a card hands over word for word (the ownership paragraph, the terms) is
-  // ours, and true of every client.
-  const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const ours = flat(job.vocab);
-  const list = sentencesOf(draft.split(/\n[#*\s]*missing facts/i)[0]).filter((s) => !ours.includes(flat(s)));
+  // ours, and true of every client. Not the lessons or Claude's notes: those are
+  // about the work, and a sentence from them in a draft is worth a look.
+  const isOurs = oursIn(`${house()}\n\n${stripExamples(cardText(job.name))}`);
+  const list = sentencesOf(draft.split(/\n[#*\s]*missing facts/i)[0]).filter((s) => !isOurs(s));
   if (!list.length) return [];
   const prices = job.card.prices ? "" : `${await menuPrices()}\n\n`;
   const user = claimsUser(prices + job.head, job.task, list);

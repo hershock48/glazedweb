@@ -25,6 +25,19 @@ export function sentencesOf(text) {
     .filter((s) => s.split(/\s+/).length > 3 && !s.endsWith("?") && !/^kevin hershock/i.test(s) && !/^\[[^\]]*\]\.?$/.test(s));
 }
 
+/** Is a sentence one of ours, word for word? Whole sentences only: matched anywhere in
+ *  the text, the tail of some rule could wave a made-up line through (review, PR #60). */
+export function oursIn(text) {
+  const flat = (s) =>
+    ` | ${s
+      .toLowerCase()
+      .replace(/\n\s*\n|\n(?=\s*(?:[-*#>]|\d+\.)\s)/g, " | ")
+      .replace(/[.!?:"\u201c\u201d]+/g, " | ")
+      .replace(/[^a-z0-9|]+/g, " ")} | `.replace(/(?:\s*\|\s*)+/g, " | ");
+  const all = flat(text);
+  return (s) => flat(s).length > 3 && all.includes(flat(s));
+}
+
 export const CLAIMS_SYSTEM = `You check a draft before it is sent. You get GIVEN, which is everything the writer was told, and the DRAFT as numbered sentences.
 
 List the number of every sentence that tells the reader something as a fact that GIVEN does not say: what was built, what is finished, what the client did, sent, has or wants, what is wrong with their business, when something happens, why something is needed.

@@ -1,7 +1,7 @@
 // node --test glaze/scripts/lib/claims.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readClaims, sentencesOf } from "./claims.mjs";
+import { oursIn, readClaims, sentencesOf } from "./claims.mjs";
 
 test("only sentences that state something are put up for judging", () => {
   const s = sentencesOf(`Hi Sam, the site is live today. The menu page is up.\n\nCould you send the logo?\n\n1. Your website does not open.\nHEADLINE: Haircuts in downtown Albion\n[PLACEHOLDER: what the demo has and where it is]\n\nKevin Hershock, Glazed Web`);
@@ -13,4 +13,10 @@ test("a number that points at no sentence is dropped, and a repeat counts once",
 test("an answer that cannot be read is not a clean draft", () => {
   assert.equal(readClaims("{\"list\":[", ["a."]), null);
   assert.deepEqual(readClaims('{"list":[]}', ["a."]), []);
+});
+test("our own wording passes whole, and a piece of a rule does not", () => {
+  const ours = oursIn('- Say it like this: "Half to start, half\n  on launch."\n- When the build fee is paid, the site is yours in writing: the design and the code.\n- Never say the order page is connected to your register.');
+  assert.equal(ours("Half to start, half on launch."), true);
+  assert.equal(ours("When the build fee is paid, the site is yours in writing: the design and the code."), true);
+  assert.equal(ours("The order page is connected to your register."), false);
 });

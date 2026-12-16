@@ -5,6 +5,8 @@ problem and return the whole draft, rewritten.
 
 ## What you will be given
 
+- WHAT KEVIN ASKED FOR: the point of the piece. It is true, and the rewrite must
+  still say it.
 - DRAFT: the text to fix.
 - CHECKER: the problems, each with its rule name and the words it matched.
 - FACTS (sometimes): the facts the draft was written from.
@@ -34,6 +36,8 @@ problem and return the whole draft, rewritten.
   use it. If FACTS do not have it, write [PLACEHOLDER: what is needed] in its
   place and add that to "Missing facts". Never swap in another guess, and
   never keep the detail because it sounds right.
+- **made-up statement.** The draft says something nobody told the writer. Cut that
+  part and leave the rest of the sentence. Put nothing in its place.
 
 ## Rules for this card
 

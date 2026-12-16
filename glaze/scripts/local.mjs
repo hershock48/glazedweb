@@ -26,6 +26,11 @@
  * once the connection is back, before anyone outside the studio sees it.
  *
  * Usage:
+ *   node glaze/scripts/local.mjs chat
+ *       open the chat window (local-chat.mjs): type in plain words, get drafts and
+ *       answers under the same rules and checks as `run`. This is the one Kevin uses
+ *   node glaze/scripts/local.mjs shortcut
+ *       put the chat window on the desktop as an icon
  *   node glaze/scripts/local.mjs cards
  *       list the task cards, the model each one uses, and its size
  *   node glaze/scripts/local.mjs run <card> --task "what to write" [options]
@@ -75,10 +80,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { checkFacts, factLines, score, stripExamples } from "./lib/local-checks.mjs";
 import { parseList } from "./lib/lms-list.mjs";
+import { CLAIMS_SCHEMA, CLAIMS_SYSTEM, claimsUser, readClaims, sentencesOf } from "./lib/claims.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -255,17 +261,25 @@ function clientFacts(slug, withVoice) {
  * 27B model well, a trained-in rule goes stale the day it changes, and Anthropic's
  * consumer terms restrict using Claude's output to train other AI models. */
 const WRITING = new Set(["letter", "reply", "site-copy", "email", "intake", "brand"]);
-function lessonsFor(name) {
-  const p = path.join(KIT, "lessons.md");
-  if (!fs.existsSync(p)) return "";
-  const list = read(p).split(/\n## Lessons\s*\n/)[1] || "";
+const taughtFile = () => path.join(PRIVATE, "lessons.md");
+function lessonLines(name, files) {
   const lines = [];
-  for (const l of list.split("\n")) {
-    const m = l.match(/^- (\d{4}-\d{2}-\d{2}) \[([^\]]+)\] (.+)$/);
-    if (!m) continue;
-    const tags = m[2].split(",").map((t) => t.trim());
-    if (tags.includes(name) || (tags.includes("writing") && WRITING.has(name))) lines.push(`- ${m[3]}`);
+  for (const p of files) {
+    if (!fs.existsSync(p)) continue;
+    const list = read(p).split(/\n## Lessons\s*\n/)[1] || "";
+    for (const l of list.split("\n")) {
+      const m = l.match(/^- (\d{4}-\d{2}-\d{2}) \[([^\]]+)\] (.+)$/);
+      if (!m) continue;
+      const tags = m[2].split(",").map((t) => t.trim());
+      if (tags.includes(name) || (tags.includes("writing") && WRITING.has(name))) lines.push(`- ${m[3]}`);
+    }
   }
+  return lines;
+}
+/** The repo's lessons, then the ones Kevin taught in the chat window. Those live on
+ *  this machine, work with no internet, and come last because they are the newest. */
+function lessonsFor(name) {
+  const lines = lessonLines(name, [path.join(KIT, "lessons.md"), taughtFile()]);
   return lines.length ? `LESSONS FROM REAL WORK (Kevin's corrections. They win over anything above.)\n${lines.join("\n")}` : "";
 }
 
@@ -329,6 +343,11 @@ function lms(args) {
   return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || ""), stdout: r.stdout || "" };
 }
 
+/** The same, without holding up everything else: loading a model takes up to half a
+ *  minute, and the chat window has to keep answering while it happens. */
+const lmsWait = (args) =>
+  new Promise((resolve) => execFile(LMS, args, { encoding: "utf8", windowsHide: true, maxBuffer: 1 << 24 }, (e, stdout, stderr) => resolve({ ok: !e, out: (stdout || "") + (stderr || "") })));
+
 /** A list from lms (`ls`, `ps`), or null when it could not be read. Only stdout is
  *  read: see lib/lms-list.mjs. Null is not an empty list, and callers say so. */
 const lmsList = (cmd) => parseList(lms([cmd, "--json"]).stdout);
@@ -345,39 +364,49 @@ async function serverUp() {
 /** Make sure the card's model is the one loaded, with at least the memory the job
  *  needs. One model at a time: two of these on a 16 GB card push both off the GPU
  *  and every token crawls. */
-async function ensureModel(model, ctx) {
+async function ensureModel(model, ctx, progress = null) {
+  const put = (s) => (progress ? null : process.stdout.write(s));
   if (!(await serverUp())) {
-    process.stdout.write("Starting the LM Studio server... ");
-    lms(["server", "start"]);
+    put("Starting the LM Studio server... ");
+    progress?.("server");
+    if (!fs.existsSync(LMS)) die(`LM Studio's command line tool is not at ${LMS}. Open LM Studio once, or install the lms CLI.`);
+    await lmsWait(["server", "start"]);
     if (!(await serverUp())) die("The LM Studio server did not start. Open LM Studio and turn on the server in the Developer tab.");
-    console.log("up.");
+    put("up.\n");
   }
   const loaded = lmsList("ps");
   const same = loaded?.find((m) => m.modelKey === model || m.identifier === model);
   if (same && same.contextLength >= ctx && loaded.length === 1) return same.identifier;
   // Unreadable counts as "something may be loaded": unloading nothing is harmless.
-  if (!loaded || loaded.length) lms(["unload", "--all"]);
-  process.stdout.write(`Loading ${model} with ${ctx.toLocaleString("en-US")} tokens of memory... `);
+  if (!loaded || loaded.length) await lmsWait(["unload", "--all"]);
+  progress?.("loading");
+  put(`Loading ${model} with ${ctx.toLocaleString("en-US")} tokens of memory... `);
   const t = Date.now();
-  const r = lms(["load", model, "-c", String(ctx), "--gpu", "max", "-y"]);
+  const r = await lmsWait(["load", model, "-c", String(ctx), "--gpu", "max", "-y"]);
   if (!r.ok) die(`Could not load ${model}:\n${r.out.trim().split("\n").slice(-4).join("\n")}`);
-  console.log(`${((Date.now() - t) / 1000).toFixed(0)}s.`);
+  put(`${((Date.now() - t) / 1000).toFixed(0)}s.\n`);
   return model;
 }
 
-async function chat(model, messages, { temp, maxTokens, reasoning, seed = null }) {
+/** One answer from the loaded model. `onText` gets the answer so far as it is written,
+ *  `signal` stops it, and `schema` holds it to a JSON shape. The terminal uses none of
+ *  the three; the chat window uses all of them. */
+async function chat(model, messages, { temp, maxTokens, reasoning, seed = null, onText = null, signal = null, schema = null }) {
   const t = Date.now();
   const body = { model, messages, temperature: temp, max_tokens: maxTokens, stream: false };
   if (reasoning) body.reasoning_effort = reasoning;
   // Practice runs pin the seed, so a score moves because a rule changed and not by luck.
   if (seed !== null) body.seed = seed;
+  if (schema) body.response_format = { type: "json_schema", json_schema: { name: "answer", strict: true, schema } };
+  if (onText) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
   const r = await fetch(`${API}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!r.ok) die(`LM Studio answered ${r.status}: ${(await r.text()).slice(0, 400)}`);
-  const j = await r.json();
+  const j = onText ? await readStream(r, onText) : await r.json();
   const msg = j.choices?.[0]?.message || {};
   // Reasoning models put their thinking in a separate field (gpt-oss) or inline in
   // <think> tags (Qwen). Neither belongs in a draft.
@@ -385,6 +414,31 @@ async function chat(model, messages, { temp, maxTokens, reasoning, seed = null }
   const secs = (Date.now() - t) / 1000;
   const out = j.usage?.completion_tokens || tokens(text);
   return { text, secs, out, finish: j.choices?.[0]?.finish_reason };
+}
+
+/** Put a streamed answer back together in the shape of a whole one. */
+async function readStream(r, onText) {
+  const dec = new TextDecoder();
+  let buf = "", content = "", finish = null, usage = null;
+  for await (const part of r.body) {
+    buf += dec.decode(part, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop();
+    for (const l of lines) {
+      const data = l.replace(/^data:\s*/, "").trim();
+      if (!l.startsWith("data:") || data === "[DONE]") continue;
+      const j = JSON.parse(data);
+      if (j.error) die(`LM Studio stopped partway: ${j.error.message || JSON.stringify(j.error)}`);
+      usage = j.usage || usage;
+      const c = j.choices?.[0];
+      finish = c?.finish_reason || finish;
+      if (c?.delta?.content) {
+        content += c.delta.content;
+        onText(content.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trimStart());
+      }
+    }
+  }
+  return { choices: [{ message: { content }, finish_reason: finish }], usage };
 }
 
 /* ── The checker ───────────────────────────────────────────────────────────── */
@@ -528,7 +582,7 @@ const samplesBlock = (list) => (list.length ? `${SAMPLE_HEAD}\n\n${list.map((s, 
 /** Compose and size one job: the request, the model it fits, the samples that had
  *  room. `run` and `practice` both come through here, so a practice score is a score
  *  for the same request a real run sends. */
-async function buildJob({ name, task, factFiles = [], factsText = "", slug = null, voice = false, withNotes = false, images = [], modelKey = null, ctx = null, useSamples = true, skipClients = null, say = console.log }) {
+async function buildJob({ name, task, factFiles = [], factsText = "", slug = null, voice = false, withNotes = false, images = [], modelKey = null, ctx = null, useSamples = true, skipClients = null, context = "", say = console.log }) {
   const card = CARDS[name];
   // --model takes a key from `lms ls`; a key in the table keeps its measured memory
   // size and thinking setting, any other key gets --ctx or 8K.
@@ -566,7 +620,13 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
   // purpose: the rule above says nothing goes in a draft that FACTS do not also say.
   const head = `Today's date: ${today()}\n\nFACTS:\n${facts.length ? facts.join("\n\n") : "(none given: use placeholders for every fact)"}`;
   const allowed = `${head}\n\nTASK:\n${task}`;
-  const user = `${head}${notes}\n\nTASK:\n${task}`;
+  // The rules he taught himself are said again at the end: with 6,000 tokens of brief
+  // above it, qwen passed over one in the system prompt (2026-12-16, "thank them by
+  // name in the first line" came back as "Hi Sam, the site is live.").
+  const taught = lessonLines(name, [taughtFile()]);
+  // `context` is a draft Kevin wants changed. The model has to see it, and nothing in
+  // it counts as given: a figure the last draft made up is still made up in this one.
+  const user = `${head}${notes}${context ? `\n\n${context}` : ""}\n\nTASK:\n${task}${taught.length ? `\n\nKEVIN'S OWN RULES FOR THIS KIND OF PIECE. Follow each one in this piece:\n${taught.join("\n")}` : ""}`;
   if (images.length && !card.vision) die(`The ${name} card does not read images. Use: run review --image ...`);
   // A screenshot takes room too. The real count only comes back with the answer, so
   // each one is counted at a figure on the high side (review on PR #52).
@@ -588,6 +648,7 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
       `brief+card+lessons ~${tokens(bare)}`,
       ...facts.map((f) => `${f.split("\n")[0]} ~${tokens(f)}`),
       ...(notes ? [`Claude's notes ~${tokens(notes)}`] : []),
+      ...(context ? [`the draft to change ~${tokens(context)}`] : []),
       ...(images.length ? [`${images.length} image${images.length === 1 ? "" : "s"} ~${images.length * IMAGE_TOKENS}`] : []),
       `task ~${tokens(task)}`,
     ];
@@ -614,14 +675,32 @@ async function buildJob({ name, task, factFiles = [], factsText = "", slug = nul
   // Words the house brief, the card, its lessons and the notes use may name things in
   // a draft. Their figures may not (lib/local-checks.mjs says why).
   const vocab = [card.noHouse ? "" : house(), stripExamples(cardText(name)), lessonsFor(name), notes].join("\n");
-  return { name, card, m, system, user, userContent, facts, task, slug, picked, promptTokens, room: m.ctx - promptTokens, allowed, vocab };
+  return { name, card, m, system, user, userContent, facts, task, slug, picked, promptTokens, room: m.ctx - promptTokens, head, allowed, vocab };
 }
 
 /** Write one job: load the model, draft, check the writing and the facts, rewrite
  *  when a hard rule is broken. Returns the final text and what each check found. */
-async function writeJob(job, { outFile, noEdit = false, seed = null, say = console.log }) {
+/** The plain-words half of the facts check (lib/claims.mjs): the model reads its draft
+ *  back and names the statements nothing it was given supports. Null means it did not
+ *  run, which is never the same as finding nothing. */
+async function checkClaims(id, job, draft, signal) {
+  // Wording a card hands over word for word (the ownership paragraph, the terms) is
+  // ours, and true of every client.
+  const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const ours = flat(job.vocab);
+  const list = sentencesOf(draft.split(/\n[#*\s]*missing facts/i)[0]).filter((s) => !ours.includes(flat(s)));
+  if (!list.length) return [];
+  const prices = job.card.prices ? "" : `${await menuPrices()}\n\n`;
+  const user = claimsUser(prices + job.head, job.task, list);
+  const room = job.m.ctx - tokens(CLAIMS_SYSTEM) - tokens(user);
+  if (room < 900) return null;
+  const r = await chat(id, [{ role: "system", content: CLAIMS_SYSTEM }, { role: "user", content: user }], { temp: 0, maxTokens: Math.min(1200, room - 200), reasoning: job.m.reasoning, signal, schema: CLAIMS_SCHEMA });
+  return readClaims(r.text, list);
+}
+async function writeJob(job, { outFile, noEdit = false, seed = null, say = console.log, progress = null, onText = null, signal = null }) {
   const { name, card, m, system, userContent, facts, room } = job;
-  const id = await ensureModel(m.key, m.ctx);
+  const id = await ensureModel(m.key, m.ctx, progress);
+  progress?.("writing");
   say(`Writing (${name} on ${m.key}, about ${job.promptTokens.toLocaleString("en-US")} tokens in${job.picked.length ? `, ${job.picked.length} sample${job.picked.length > 1 ? "s" : ""}` : ""})...`);
   const t0 = Date.now();
   const first = await chat(id, [{ role: "system", content: system }, { role: "user", content: userContent }], {
@@ -629,7 +708,10 @@ async function writeJob(job, { outFile, noEdit = false, seed = null, say = conso
     maxTokens: Math.max(512, room - 256),
     reasoning: m.reasoning,
     seed,
+    onText,
+    signal,
   });
+  progress?.("checking");
   if (!first.text)
     die(
       first.finish === "length"
@@ -651,44 +733,62 @@ async function writeJob(job, { outFile, noEdit = false, seed = null, say = conso
     say(`  writing checker: ${tally(c)}`);
   }
   if (fc) say(`  facts check: ${factTally(fc)}`);
+  let claims = fc ? await checkClaims(id, job, final, signal) : [];
+  const claimTally = () => (claims ? `${claims.length} statement${claims.length === 1 ? "" : "s"} nobody gave it` : "the statement check DID NOT RUN");
+  if (fc) say(`  ${claimTally()}`);
   if (card.prose) {
     // One rewrite pass when the draft trips a hard rule, states something the facts
     // do not give, or carries a habit (three or more check hits). A second only if
     // hard hits survive the first: past that the model is rewording, not fixing, and
     // Kevin's read is the better use of time.
-    for (let pass = 1; pass <= 2 && !noEdit && (c.hard > 0 || fc.hard.length > 0 || (pass === 1 && c.check >= 3)); pass++) {
+    for (let pass = 1; pass <= 2 && !noEdit && (c.hard > 0 || fc.hard.length > 0 || claims?.length > 0 || (pass === 1 && c.check >= 3)); pass++) {
       fs.writeFileSync(outFile.replace(/\.md$/, `.pass${pass - 1}.md`), final + "\n");
       const editSystem = systemFor("edit", name);
       // Only the hard fact findings go to the model. The ones to read are often a
       // fair reading of the facts, and a model told to fix them cuts real names.
-      const found = [...c.lines, ...factLines({ hard: fc.hard, read: [] })].join("\n");
+      const found = [
+        ...c.lines,
+        ...factLines({ hard: fc.hard, read: [] }),
+        ...(claims || []).map((x) => `- made-up statement: nobody told you "${x.added}". Take it out and put nothing in its place: "${x.sentence}"`),
+      ].join("\n");
       // The rewrite is about as long as the draft. With the facts if they fit, since
       // they stop it inventing a replacement fact; without them if they do not.
       const need = Math.ceil(tokens(final) * 1.2) + 200;
-      const withFacts = `DRAFT:\n${final}\n\nCHECKER:\n${found}\n\nFACTS:\n${facts.join("\n\n") || "(none)"}`;
-      const bare = `DRAFT:\n${final}\n\nCHECKER:\n${found}`;
+      // What he asked for goes along: without it, a rewrite told to take out one
+      // made-up line took out the news the email was for (2026-12-16).
+      const asked = `WHAT KEVIN ASKED FOR (the piece still has to do this, and what he says here is true):\n${job.task}`;
+      const withFacts = `${asked}\n\nDRAFT:\n${final}\n\nCHECKER:\n${found}\n\nFACTS:\n${facts.join("\n\n") || "(none)"}`;
+      const bare = `${asked}\n\nDRAFT:\n${final}\n\nCHECKER:\n${found}`;
       const editUser = tokens(editSystem) + tokens(withFacts) + need <= m.ctx ? withFacts : bare;
       if (tokens(editSystem) + tokens(editUser) + need > m.ctx) {
         say("  rewrite pass skipped: the draft is too long for one pass on this model. Fix the hits by hand.");
         break;
       }
+      progress?.("fixing", c.hard + fc.hard.length + (claims?.length || 0) || c.check);
       say(`Rewriting, pass ${pass}${editUser === bare ? " (facts left out to fit)" : ""}...`);
       const ed = await chat(id, [{ role: "system", content: editSystem }, { role: "user", content: editUser }], {
         temp: CARDS.edit.temp,
         maxTokens: Math.max(512, m.ctx - tokens(editSystem) - tokens(editUser) - 256),
         reasoning: m.reasoning,
         seed,
+        signal,
       });
-      if (!ed.text) break;
+      // A rewrite that comes back with no message left in it is worse than the draft
+      // it was fixing. Keep the draft and let the report name what is wrong with it.
+      if (!ed.text || (sentencesOf(ed.text).length === 0 && sentencesOf(final).length > 0)) {
+        say("  that rewrite lost the message, so the draft before it stands.");
+        break;
+      }
       final = ed.text;
       passes = pass;
       fs.writeFileSync(outFile, final + "\n");
       c = check(outFile, name);
       fc = checkFacts(final, job.allowed, job.vocab);
-      say(`  after pass ${pass}: writing ${tally(c)}; facts ${factTally(fc)}`);
+      claims = await checkClaims(id, job, final, signal);
+      say(`  after pass ${pass}: writing ${tally(c)}; facts ${factTally(fc)}; ${claimTally()}`);
     }
   }
-  return { final, first, c, fc, passes, outFile, secs: (Date.now() - t0) / 1000 };
+  return { final, first, c, fc, claims, passes, outFile, secs: (Date.now() - t0) / 1000 };
 }
 
 /* ── Commands ──────────────────────────────────────────────────────────────── */
@@ -741,7 +841,7 @@ async function cmdRun() {
   const card = job.card;
   const stem = `${today()}-${name}${slug ? "-" + slug : ""}-${task.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-+$/, "")}`;
   const outFile = opt("out") || path.join(OUT_ROOT, "drafts", `${stem}.md`);
-  const { final, c, fc } = await writeJob(job, { outFile, noEdit: flag("no-edit") });
+  const { final, c, fc, claims } = await writeJob(job, { outFile, noEdit: flag("no-edit") });
 
   if (c?.failed) console.log(`   ${c.lines[0]}\n   Check it by hand: node glaze/scripts/local.mjs check "${outFile}"`);
   else if (c?.lines.length) {
@@ -758,6 +858,12 @@ async function cmdRun() {
       console.log("  names and counts the facts do not use (often fine, read each):");
       console.log("   " + fc.read.slice(0, 16).map((r) => r.shown).join(", "));
     }
+  }
+
+  if (claims === null) console.log("  The made-up-statement check did not run on this one. Read every line.");
+  if (claims?.length) {
+    console.log("  NOBODY TOLD IT THESE (confirm each one or take it out):");
+    for (const x of claims.slice(0, 12)) console.log(`   - ${x.sentence}`);
   }
 
   const ph = (final.match(/\[PLACEHOLDER[^\]]*\]/g) || []).length;
@@ -1258,9 +1364,21 @@ async function cmdCheck() {
   if (fc.hard.length) process.exitCode = 1;
 }
 
-const cmd = argv[0];
-try {
+export {
+  API, CARDS, CLIENTS, FROM_SOURCE, KIT, MODELS, OUT_ROOT, PRIVATE, REPO, Stop,
+  buildJob, chat, clientFacts, ensureModel, kitDate, lessonsFor, lmsList, lmsWait, menuPrices, read, staleHours, today, tokens, writeJob,
+};
+
+// The chat window imports this file for everything above. Only the terminal runs it.
+const cmd = process.argv[1] && same(process.argv[1], fileURLToPath(import.meta.url)) ? argv[0] : null;
+if (cmd !== null) try {
   if (cmd === "cards") cmdCards();
+  else if (cmd === "chat" || cmd === "shortcut") {
+    // Its own process: that file imports this one, and waiting for it here would lock both.
+    process.exitCode = spawnSync(process.execPath, [path.join(HERE, "local-chat.mjs"), ...argv.slice(cmd === "chat" ? 1 : 0)], { stdio: "inherit" }).status ?? 1;
+  }
+  // What the chat window runs on its own when it opens: merged rules only, no output.
+  else if (cmd === "refresh") tryUpdate({ quiet: true });
   else if (cmd === "run") await cmdRun();
   else if (cmd === "pack") await cmdPack();
   else if (cmd === "check") await cmdCheck();

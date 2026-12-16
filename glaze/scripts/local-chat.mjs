@@ -1,0 +1,687 @@
+#!/usr/bin/env node
+/**
+ * The chat window for the local kit: Kevin types in plain words, and the models on
+ * this computer answer under the Glazed Web rules.
+ *
+ * Why it exists. Kevin, 2026-12-16, on running the kit from a terminal: "its faily
+ * difficult for me to use. i perfer to type to the ai the way i talk w you in this
+ * chat here", and on the ready-made apps: "i want what actually works and does what
+ * we need it to. if that doesnt exist then we build it". The ready-made ones (goose,
+ * Bionic, AnythingLLM, OpenCode) chat well, and none of them makes every draft go
+ * through the house brief, the made-up-facts check and the writing checker. Here a
+ * draft has no other way out: this file calls buildJob and writeJob in local.mjs,
+ * the same path `run` and `practice` use.
+ *
+ * Usage:
+ *   node glaze/scripts/local-chat.mjs             start it and open the window
+ *   node glaze/scripts/local-chat.mjs --no-open   start it without a window (tests)
+ *   node glaze/scripts/local-chat.mjs shortcut    put a Glazed Web icon on the desktop
+ *   (or: glazed chat, glazed shortcut)
+ *
+ * How a message is handled: work out the client by matching (lib/chat-sort.mjs), ask
+ * the model only whether this is a new piece, a change to the last draft or talk,
+ * then write or answer. What Kevin typed in the conversation counts as given facts.
+ * What the model typed never does.
+ *
+ * Nothing to install: Node, the kit, LM Studio, and Edge or Chrome for the window.
+ * It listens on this computer only (127.0.0.1) and answers only its own page.
+ * Chats are kept in <kit>/chats/, drafts in <kit>/drafts/ beside the ones from `run`.
+ */
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { execFile, spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import {
+  CARDS, CLIENTS, FROM_SOURCE, KIT, MODELS, OUT_ROOT, PRIVATE, Stop,
+  buildJob, chat, clientFacts, ensureModel, kitDate, lmsList, lmsWait, menuPrices, read, staleHours, today, tokens, writeJob,
+} from "./local.mjs";
+import { checkFacts } from "./lib/local-checks.mjs";
+import { buildIndex, findClients, fitHistory, splitDraft, titleFrom } from "./lib/chat-sort.mjs";
+
+const SELF = fileURLToPath(import.meta.url);
+const PORT = Number(process.env.GLAZED_CHAT_PORT) || 4417;
+const HOME = `http://127.0.0.1:${PORT}`;
+const PAGE = path.join(KIT, "chat");
+const CHATS = path.join(OUT_ROOT, "chats");
+const REMOVED = path.join(CHATS, "removed");
+const DRAFTS = path.join(OUT_ROOT, "drafts");
+const RULES = path.join(PRIVATE, "lessons.md");
+const IDLE_MINUTES = Number(process.env.GLAZED_CHAT_IDLE) || 10;
+const QWEN = MODELS.qwen;
+
+/* ── What Kevin sees a kind of piece called ────────────────────────────────── */
+const KINDS = {
+  email: "Email or text",
+  reply: "Reply to a business that came to us",
+  letter: "Proposal letter",
+  "site-copy": "Website copy",
+  intake: "Questions for a new client",
+  "client-file": "Client file",
+  process: "Where a job stands",
+  brand: "Colors and type",
+  code: "Code",
+};
+
+/* ── Chats on disk ─────────────────────────────────────────────────────────── */
+
+const okId = (id) => /^[0-9]{8}-[0-9a-f]{8}$/.test(id || "");
+const chatFile = (id) => path.join(CHATS, `${id}.json`);
+function loadChat(id) {
+  if (!okId(id) || !fs.existsSync(chatFile(id))) throw new Stop("That chat is not here any more.");
+  return JSON.parse(fs.readFileSync(chatFile(id), "utf8"));
+}
+function saveChat(c) {
+  c.updated = new Date().toISOString();
+  fs.mkdirSync(CHATS, { recursive: true });
+  // Written whole, then swapped in, so a crash partway never leaves half a chat.
+  const tmp = chatFile(c.id) + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(c, null, 1));
+  // An antivirus scan can hold the old file for a moment.
+  for (let n = 0; ; n++) {
+    try {
+      return fs.renameSync(tmp, chatFile(c.id));
+    } catch (e) {
+      if (n === 10) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+const newChat = () => ({ id: `${today().replace(/-/g, "")}-${randomBytes(4).toString("hex")}`, title: "", created: new Date().toISOString(), client: null, messages: [] });
+function listChats(find = "") {
+  if (!fs.existsSync(CHATS)) return [];
+  const q = find.trim().toLowerCase();
+  const out = [];
+  for (const f of fs.readdirSync(CHATS)) {
+    if (!f.endsWith(".json")) continue;
+    try {
+      const c = JSON.parse(fs.readFileSync(path.join(CHATS, f), "utf8"));
+      if (q && !`${c.title} ${c.client || ""} ${c.messages.map((m) => m.text).join(" ")}`.toLowerCase().includes(q)) continue;
+      out.push({ id: c.id, title: c.title || "New chat", updated: c.updated });
+    } catch {} // one file edited by hand should not hide every other chat
+  }
+  return out.sort((a, b) => b.updated.localeCompare(a.updated));
+}
+
+/* ── Clients ───────────────────────────────────────────────────────────────── */
+
+const clientList = () =>
+  buildIndex(
+    fs.readdirSync(CLIENTS)
+      .filter((f) => f.endsWith(".md") && !/^readme|-voice\.md$/i.test(f))
+      .map((f) => ({ slug: f.slice(0, -3), text: read(path.join(CLIENTS, f)) })),
+  );
+const titleOf = (slug, index) => index.find((c) => c.slug === slug)?.title || slug;
+
+/* ── Rules Kevin teaches in the window ─────────────────────────────────────── */
+
+const ruleLines = () => (fs.existsSync(RULES) ? (read(RULES).split(/\n## Lessons\s*\n/)[1] || "").split("\n").filter((l) => l.startsWith("- ")) : []);
+function writeRules(lines) {
+  fs.mkdirSync(PRIVATE, { recursive: true });
+  fs.writeFileSync(
+    RULES,
+    "# Rules Kevin taught in the chat window\n\nOne line each, the same format as glaze/local-ai/lessons.md. They go out with every\n" +
+      'matching job on this computer. When Kevin tells Claude "learn from my drafts", Claude\nreads these too and moves the ones that hold for everyone into the repo.\n\n## Lessons\n\n' +
+      lines.join("\n") + (lines.length ? "\n" : ""),
+  );
+}
+const rules = () =>
+  ruleLines().map((line) => {
+    const m = line.match(/^- (\S+) \[([^\]]+)\] (.+)$/);
+    return { line, on: m?.[2] || "", text: m?.[3] || line };
+  });
+
+/* ── Answering one message ─────────────────────────────────────────────────── */
+
+/** Each message as the model should see it. A draft is cut short: the sorter and the
+ *  talker need to know it exists and how it starts, and the whole of it is costly. */
+function asMessages(list, draftChars = 1500) {
+  const out = [];
+  for (const m of list) {
+    if (m.role === "note") continue;
+    const role = m.role === "you" ? "user" : "assistant";
+    const t = m.yours || m.text;
+    let content = t;
+    if (m.role === "draft") content = `[The draft you wrote: ${KINDS[m.card]}]\n${t.length > draftChars ? t.slice(0, draftChars) + " [...]" : t}`;
+    if (m.files?.length) content += `\n[He attached: ${m.files.map((f) => f.name).join(", ")}]`;
+    if (out.length && out.at(-1).role === role) out.at(-1).content += `\n\n${content}`;
+    else out.push({ role, content });
+  }
+  return out;
+}
+
+async function sortMessage(c, last, id, signal) {
+  const system = `${read(path.join(PAGE, "route.md")).trim()}\n${Object.keys(KINDS).map((k) => `- "${k}": ${CARDS[k].what}`).join("\n")}`;
+  const before = c.messages.slice(0, c.messages.indexOf(last));
+  const { kept } = fitHistory(asMessages(before, 400), 2500, tokens);
+  const said = kept.map((m) => `${m.role === "user" ? "Kevin" : "Helper"}: ${m.content}`).join("\n\n");
+  const names = (last.files || []).map((f) => f.name).join(", ");
+  const r = await chat(
+    id,
+    [
+      { role: "system", content: system },
+      { role: "user", content: `CONVERSATION:\n${said || "(this is the first message)"}\n\nLAST MESSAGE FROM KEVIN:\n${last.text.slice(0, 4000)}${names ? `\n[He attached: ${names}]` : ""}` },
+    ],
+    {
+      temp: 0,
+      maxTokens: 120,
+      reasoning: QWEN.reasoning,
+      signal,
+      schema: {
+        type: "object",
+        properties: {
+          want: { type: "string", enum: before.some((m) => m.role === "draft") ? ["write", "change", "talk"] : ["write", "talk"] },
+          piece: { type: "string", enum: [...Object.keys(KINDS), "none"] },
+        },
+        required: ["want", "piece"],
+        additionalProperties: false,
+      },
+    },
+  );
+  try {
+    const j = JSON.parse(r.text);
+    return { want: j.want, piece: KINDS[j.piece] ? j.piece : null };
+  } catch {
+    return { want: "talk", piece: null };
+  }
+}
+
+/** Everything Kevin typed or attached. His words are facts. The models' words are
+ *  not, and are left out here on purpose. */
+function whatHeSaid(c, last) {
+  const his = c.messages.filter((m) => m.role === "you");
+  const said = his.filter((m) => m !== last && m.text).map((m) => `- ${m.text.replace(/\n+/g, "\n  ")}`);
+  const parts = said.length ? [`What Kevin said earlier in this conversation:\n${said.join("\n")}`] : [];
+  for (const m of his) for (const f of m.files || []) if (f.text) parts.push(`From the file ${f.name}:\n${f.text}`);
+  return parts.join("\n\n");
+}
+
+/** Work through one message. `put` sends an event to the window. */
+async function answer(c, { forced, signal, put }) {
+  const index = clientList();
+  const last = c.messages.findLast((m) => m.role === "you");
+  const status = (text) => put({ status: text });
+  const progress = (step, n) =>
+    status(
+      {
+        server: "Starting LM Studio",
+        loading: "Waking up the writer. This takes about 20 seconds",
+        writing: "Writing",
+        checking: "Checking the facts and the writing",
+        fixing: `The checks found ${n} thing${n === 1 ? "" : "s"}. Fixing`,
+      }[step],
+    );
+
+  // A picture has one job: the review card, the only one that can look.
+  const pictures = (last.files || []).filter((f) => f.image).map((f) => path.join(CHATS, "files", f.image));
+  if (pictures.length) {
+    const job = await buildJob({ name: "review", task: last.text || "Say what is wrong with this screen, worst first.", images: pictures, say() {} });
+    const w = await writeJob(job, { outFile: draftPath("review", null, last.text), say() {}, progress, onText: (text) => put({ text }), signal });
+    return { role: "talk", text: w.final };
+  }
+
+  // The client: the one Kevin picked, else the one this message names, else the one
+  // the chat is already about. A first name alone never moves a chat to another client.
+  let slug = forced && "client" in forced ? forced.client : null;
+  let unsure = null;
+  if (!(forced && "client" in forced)) {
+    const f = findClients(last.text, index);
+    if (f.sure && !(f.who && c.client)) slug = f.sure;
+    else if (c.client) slug = c.client;
+    else if (f.maybe) unsure = f;
+  }
+
+  const prev = c.messages.findLast((m) => m.role === "draft");
+  // Another kind or another client for the same draft: the same request, from the top.
+  // Only when nothing was asked since: "Write it with blanks" in a chat that already
+  // has a draft is about the new request, not that one.
+  const redo = Boolean(forced?.card && prev && c.messages.indexOf(prev) > c.messages.indexOf(last));
+  let want = forced?.card ? { want: "write", piece: forced.card } : null;
+  if (!want) {
+    const id = await ensureModel(QWEN.key, QWEN.ctx, progress);
+    status("Reading");
+    want = await sortMessage(c, last, id, signal);
+  }
+  const card = want.want === "change" ? prev.card : want.piece || "email";
+
+  if (want.want === "write" && unsure) {
+    return {
+      role: "ask",
+      text: `${unsure.who ? `${unsure.who} is in more than one client's file` : "That could be more than one client"}. Which one is this for?`,
+      choices: [...unsure.maybe.map((s) => ({ client: s, label: titleOf(s, index) })), { client: null, label: "None of these" }],
+    };
+  }
+  // A proposal letter is made of what we found. Asked for one with nothing to go on,
+  // the model borrowed a finding from the card's own example and told a diner that
+  // its website link was broken (2026-12-16). So it asks once, then does as told.
+  const justAsked = c.messages[c.messages.indexOf(last) - 1]?.choices?.some((x) => x.go === "letter");
+  if (want.want === "write" && card === "letter" && !slug && !forced?.card && !justAsked && !last.files?.length && tokens(last.text) < 60) {
+    return {
+      role: "ask",
+      text: "A proposal letter is built on what we found, and I have nothing on this business yet. Type what you know: the owner's name, what is wrong with how customers find them online and when you checked, the price, and the demo address if there is one. Or I can write it with blanks for you to fill in.",
+      choices: [{ go: "letter", label: "Write it with blanks" }],
+    };
+  }
+  // A change stays with the draft's client. "Add a line about the gathering on Friday"
+  // is a sentence, and swapping the file would put another business's prices in FACTS.
+  if (want.want === "change" && !forced) slug = prev.client;
+  if (slug) c.client = slug;
+  if (want.want === "talk") return talk(c, last, { slug, index, put, progress, signal });
+
+  const changing = want.want === "change";
+  const asked = redo || changing ? [...prev.asked, ...(changing ? [last.text] : [])] : [last.text];
+  status(changing ? "Changing the draft" : `${KINDS[card]}${slug ? ` for ${titleOf(slug, index)}` : ""}`);
+  const job = await buildJob({
+    name: card,
+    task: (redo && prev.card !== card ? `Kevin wants this as: ${KINDS[card]}. Where his words name another kind of piece, this choice wins.\n\n` : "") + (changing
+      ? `Kevin read the draft above and said:\n"${last.text}"\n\nWrite the whole piece again with that done. Where he gives a fact, use it and drop the placeholder it answers. Leave everything he did not mention as it is. Give only the piece, then "Missing facts".`
+      : asked.length > 1
+        ? `${asked[0]}\n\nKevin has since said:\n${asked.slice(1).map((t) => `- ${t}`).join("\n")}`
+        : asked[0] || "Use the attached file."),
+    factsText: whatHeSaid(c, last),
+    slug,
+    context: changing ? `THE DRAFT KEVIN READ (change this one. A fact in it that FACTS and Kevin's words do not give is not a fact.)\n\n${prev.yours || prev.text}` : "",
+    useSamples: !changing,
+    say() {},
+  });
+  const outFile = draftPath(card, slug, asked[0]);
+  // Stopped or cut off once the draft is written, the draft is still his. It comes back
+  // as one, marked as not checked.
+  let raw = "";
+  let written = false;
+  const w = await writeJob(job, {
+    outFile,
+    say() {},
+    progress: (step, n) => {
+      if (step === "checking") written = true;
+      progress(step, n);
+    },
+    onText: (t) => {
+      raw = t;
+      put({ text: splitDraft(t).body });
+    },
+    signal,
+  }).catch((e) => {
+    if (!written || !raw) throw e;
+    if (!signal.aborted) console.error(e);
+    fs.writeFileSync(outFile, raw + "\n");
+    return { final: raw, first: {}, c: { failed: true }, fc: null, claims: null };
+  });
+  const { body: text, missing } = splitDraft(w.final);
+  // Blanks it left but did not list are still things Kevin has to supply.
+  if (!missing.length) missing.push(...new Set([...text.matchAll(/\[PLACEHOLDER:\s*([^\]]+)\]/g)].map((m) => m[1].trim())));
+  return {
+    role: "draft",
+    text,
+    card,
+    client: slug,
+    asked,
+    file: path.basename(outFile),
+    missing,
+    checked: Boolean(w.fc),
+    notGiven: (w.fc?.hard || []).map((h) => ({ what: h.kind, shown: h.shown })),
+    claims: w.claims, // null: that check did not run
+    toRead: (w.fc?.read || []).map((h) => h.shown),
+    tells: w.c ? (w.c.failed ? null : w.c.lines.filter((l) => !/placeholder/i.test(l)).map((l) => l.replace(/^- /, "").replace(/^[\w-]+ \((?:\w+, )?(.+?)\): /, "$1 "))) : [],
+    cut: w.first.finish === "length",
+  };
+}
+
+function draftPath(card, slug, text) {
+  const words = (text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-+|-+$/g, "") || "draft";
+  const stem = `${today()}-${card}${slug ? `-${slug}` : ""}-${words}`;
+  for (let n = 1; ; n++) {
+    const p = path.join(DRAFTS, `${stem}${n > 1 ? `-${n}` : ""}.md`);
+    if (!fs.existsSync(p)) return p;
+  }
+}
+
+/** An ordinary answer. Figures in it that are in nothing Kevin gave it are listed
+ *  under it, since a small model says a wrong number as easily as a right one. */
+async function talk(c, last, { slug, index, put, progress, signal }) {
+  const system = read(path.join(PAGE, "talk.md")).trim();
+  const taught = rules().map((r) => `- ${r.text}`).join("\n");
+  const onFile = [
+    `Today's date: ${today()}`,
+    `Clients with a file: ${index.map((x) => x.title).join(", ")}.`,
+    await menuPrices(),
+    taught && `Rules Kevin taught you:\n${taught}`,
+    slug && `Client file, ${titleOf(slug, index)}:\n${clientFacts(slug, false)}`,
+    ...c.messages.flatMap((x) => (x.files || []).filter((f) => f.text).map((f) => `The file ${f.name} that Kevin attached:\n${f.text}`)),
+  ].filter(Boolean).join("\n\n");
+  const RESERVE = 1400;
+  const full = `${system}\n\nWHAT YOU HAVE ON FILE:\n\n${onFile}`;
+  const need = tokens(full) + tokens(last.text) + RESERVE;
+  // A long client file or attachment goes to the model with more room. The 600 is for
+  // a little of the conversation before it.
+  const m = need + 600 > QWEN.ctx ? MODELS.oss : QWEN;
+  if (need > m.ctx) throw new Stop("That is more than the models here can hold at once. Attach a shorter file, or paste only the part you are asking about.");
+  const id = await ensureModel(m.key, m.ctx, progress);
+  put({ status: "Thinking" });
+  const { kept, dropped } = fitHistory(asMessages(c.messages), m.ctx - tokens(full) - RESERVE, tokens);
+  const r = await chat(id, [{ role: "system", content: full }, ...(kept.length ? kept : [{ role: "user", content: last.text }])], {
+    temp: 0.4,
+    maxTokens: RESERVE,
+    reasoning: m.reasoning,
+    onText: (text) => put({ text }),
+    signal,
+  });
+  if (!r.text) throw new Stop("The model came back with nothing. Send it again.");
+  const given = `${onFile}\n\n${c.messages.map((x) => (x.role === "you" ? x.text : "")).join("\n")}`;
+  const fc = checkFacts(r.text, given, "");
+  return { role: "talk", text: r.text, notGiven: fc.hard.map((h) => ({ what: h.kind, shown: h.shown })), dropped, cut: r.finish === "length" };
+}
+
+/* ── The server ────────────────────────────────────────────────────────────── */
+
+let busy = null; // the message being worked on: one model, one job at a time
+let used = false; // whether this window has put a model on the graphics card
+let lastSeen = Date.now();
+
+const bodyOf = (req, max = 30e6) =>
+  new Promise((resolve, reject) => {
+    const parts = [];
+    let n = 0;
+    req.on("data", (d) => {
+      n += d.length;
+      if (n <= max) parts.push(d);
+    });
+    req.on("end", () => {
+      if (n > max) return reject(new Stop("That is too large to attach."));
+      try {
+        resolve((parts.length && JSON.parse(Buffer.concat(parts).toString("utf8"))) || {});
+      } catch {
+        reject(new Stop("That request could not be read."));
+      }
+    });
+    req.on("error", reject);
+  });
+
+/** Text files come as text. A picture is saved beside the chats, because the review
+ *  card reads pictures from disk. */
+function takeFiles(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 6).map((f) => {
+    const name = path.basename(String(f.name || "file")).slice(0, 120);
+    const pic = typeof f.image === "string" && f.image.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!pic) return { name, text: String(f.text || "").replace(/\r\n/g, "\n") };
+    const file = `${randomBytes(8).toString("hex")}.${pic[1] === "jpeg" ? "jpg" : pic[1]}`;
+    fs.mkdirSync(path.join(CHATS, "files"), { recursive: true });
+    fs.writeFileSync(path.join(CHATS, "files", file), Buffer.from(pic[2], "base64"));
+    return { name, image: file };
+  });
+}
+
+/** The chat being answered is ahead of its file, so a change to it goes to that copy. */
+const openChat = (id) => (busy && busy.chat === id ? busy.c : loadChat(id));
+
+const actions = {
+  "GET /api/state": () => ({
+    chats: listChats(),
+    kinds: KINDS,
+    clients: clientList().map((c) => ({ slug: c.slug, title: c.title })).sort((a, b) => a.title.localeCompare(b.title)),
+    rules: rules(),
+    asOf: FROM_SOURCE ? kitDate() : "a working copy",
+    busy: busy?.chat || null,
+  }),
+  "GET /api/chats": (q) => listChats(q.get("find") || ""),
+  "GET /api/chat": (q) => openChat(q.get("id")),
+  "POST /api/here": () => ({ ok: true }),
+  "POST /api/stop": () => {
+    busy?.stop.abort();
+    return { ok: true };
+  },
+  "POST /api/rename": (q, b) => {
+    const c = openChat(b.id);
+    c.title = String(b.title || "").trim().slice(0, 80) || c.title;
+    saveChat(c);
+    return { ok: true };
+  },
+  // Moved aside, not deleted, so the window can offer to bring it back.
+  "POST /api/remove": (q, b) => {
+    loadChat(b.id);
+    if (busy?.chat === b.id) throw new Stop("That chat is still writing. Stop it first.");
+    fs.mkdirSync(REMOVED, { recursive: true });
+    fs.renameSync(chatFile(b.id), path.join(REMOVED, `${b.id}.json`));
+    return { ok: true };
+  },
+  "POST /api/restore": (q, b) => {
+    if (!okId(b.id) || !fs.existsSync(path.join(REMOVED, `${b.id}.json`))) throw new Stop("That chat is not here any more.");
+    fs.renameSync(path.join(REMOVED, `${b.id}.json`), chatFile(b.id));
+    return { ok: true };
+  },
+  // Kevin's own version, beside the draft as <name>.final.md: the pair Claude reads
+  // when he says "learn from my drafts".
+  "POST /api/mine": (q, b) => {
+    const c = openChat(b.id);
+    const m = c.messages.find((x) => x.role === "draft" && x.file === b.file);
+    const text = String(b.text || "").trim();
+    if (!m) throw new Stop("That draft is not here any more.");
+    if (!text) throw new Stop("There is nothing in it to save.");
+    m.yours = text;
+    fs.mkdirSync(DRAFTS, { recursive: true });
+    fs.writeFileSync(path.join(DRAFTS, path.basename(m.file).replace(/\.md$/, ".final.md")), text + "\n");
+    saveChat(c);
+    return { ok: true };
+  },
+  "POST /api/rule": (q, b) => {
+    const text = String(b.text || "").replace(/\s+/g, " ").trim();
+    if (text.length < 4) throw new Stop("Write the rule as a sentence first.");
+    if (text.length > 400) throw new Stop("That is long for a rule. Keep it to a sentence or two.");
+    writeRules([...ruleLines(), `- ${today()} [${KINDS[b.on] ? b.on : "writing"}] ${text}`]);
+    return rules();
+  },
+  "POST /api/unrule": (q, b) => {
+    writeRules(ruleLines().filter((l) => l !== b.line));
+    return rules();
+  },
+};
+
+/** POST /api/send: one message in, a line of JSON out for each thing that happens. */
+async function send(req, res) {
+  const b = await bodyOf(req);
+  if (busy) throw new Stop("Still working on the last message. Wait for it, or press Stop.");
+  const c = b.id ? loadChat(b.id) : newChat();
+  let forced = null;
+  if (b.forced) {
+    if (!c.messages.some((m) => m.role === "you")) throw new Stop("There is nothing to write again yet.");
+    if (c.messages.at(-1).role === "ask") c.messages.pop();
+    forced = {};
+    if (KINDS[b.forced.card]) forced.card = b.forced.card;
+    if ("client" in b.forced) c.client = forced.client = clientList().some((x) => x.slug === b.forced.client) ? b.forced.client : null;
+  } else {
+    const text = String(b.text || "").trim();
+    const files = takeFiles(b.files);
+    if (!text && !files.length) throw new Stop("Type a message first.");
+    c.messages.push({ role: "you", text, when: new Date().toISOString(), ...(files.length ? { files } : {}) });
+    if (!c.title) c.title = titleFrom(text || files[0].name);
+  }
+  const stop = new AbortController();
+  busy = { chat: c.id, c, stop };
+  used = true;
+  const put = (e) => res.destroyed || res.write(JSON.stringify(e) + "\n");
+  let partial = "";
+  let m;
+  try {
+    saveChat(c);
+    res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" });
+    put({ chat: { id: c.id, title: c.title } });
+    m = await answer(c, {
+      forced,
+      signal: stop.signal,
+      put: (e) => {
+        if (e.text) partial = e.text;
+        put(e);
+      },
+    });
+    if (stop.signal.aborted && m.role !== "draft") throw new Error("stopped");
+  } catch (e) {
+    const stopped = stop.signal.aborted;
+    if (!stopped && !(e instanceof Stop)) console.error(e);
+    const lost = /fetch failed|ECONNREFUSED|terminated/i.test(`${e.message} ${e.cause?.code || ""}`);
+    m = {
+      role: "note",
+      text: stopped ? "Stopped." : e instanceof Stop ? e.message : lost ? "LM Studio closed partway through. Send that again and it will start back up." : `Something broke: ${e.message}`,
+      ...(partial ? { partial } : {}),
+    };
+  } finally {
+    busy = null;
+    lastSeen = Date.now();
+  }
+  m.when = new Date().toISOString();
+  c.messages.push(m);
+  try {
+    saveChat(c);
+  } catch (e) {
+    console.error(e);
+    put({ unsaved: true });
+  }
+  put({ done: m });
+  res.end();
+}
+
+const FILES = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/app.css": ["app.css", "text/css; charset=utf-8"],
+  "/icon.ico": ["icon.ico", "image/x-icon"],
+  "/icon.svg": ["icon.svg", "image/svg+xml"],
+};
+
+const server = http.createServer(async (req, res) => {
+  const reply = (code, data) => {
+    if (res.headersSent) return res.end();
+    res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    res.end(JSON.stringify(data));
+  };
+  // Any website open in a browser can send requests to this computer. Only this page
+  // gets an answer: the name in the address has to be ours, and everything past the
+  // page itself needs a header that another site cannot send without being refused.
+  if (req.headers.host !== `127.0.0.1:${PORT}`) return reply(403, { error: "Not for you." });
+  // "//" is an address the parser throws on. Out here that took the server down, and
+  // any page in the browser could have sent it.
+  const url = URL.parse(req.url, HOME);
+  if (!url) return reply(400, { error: "That is not an address here." });
+  const f = FILES[url.pathname];
+  if (f && req.method === "GET") {
+    res.writeHead(200, {
+      "content-type": f[1],
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    });
+    return res.end(fs.readFileSync(path.join(PAGE, f[0])));
+  }
+  if (req.headers["x-glazed"] !== "1") return reply(403, { error: "Not for you." });
+  lastSeen = Date.now();
+  try {
+    if (req.method === "POST" && url.pathname === "/api/send") return await send(req, res);
+    const act = actions[`${req.method} ${url.pathname}`];
+    if (!act) return reply(404, { error: "No such thing here." });
+    reply(200, act(url.searchParams, req.method === "POST" ? await bodyOf(req) : null));
+  } catch (e) {
+    if (!(e instanceof Stop)) console.error(e);
+    reply(e instanceof Stop ? 400 : 500, { error: e.message });
+  }
+});
+
+/* ── Opening and closing ───────────────────────────────────────────────────── */
+
+/** From the desktop icon there is no console to read, so a problem gets a message box. */
+function tell(text, then = () => {}) {
+  console.error(text);
+  if (!process.argv.includes("--icon")) return then();
+  const ps = "Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show($env:GLAZED_SAY, 'Glazed Web')";
+  execFile("powershell.exe", ["-NoProfile", "-Command", ps], { env: { ...process.env, GLAZED_SAY: text }, windowsHide: true }, () => then());
+}
+
+function openWindow() {
+  const pf = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+  const exe = [
+    ...pf.map((d) => path.join(d, "Microsoft", "Edge", "Application", "msedge.exe")),
+    ...pf.map((d) => path.join(d, "Google", "Chrome", "Application", "chrome.exe")),
+  ].find((p) => fs.existsSync(p));
+  if (!exe) return tell(`Edge and Chrome were not found. Open ${HOME} in a browser.`);
+  spawn(exe, [`--app=${HOME}/`, "--window-size=1180,860"], { detached: true, stdio: "ignore" }).unref();
+}
+
+/** Is it already running? Then the icon only needs to open the window again. */
+async function running() {
+  try {
+    return (await fetch(`${HOME}/api/state`, { headers: { "x-glazed": "1" }, signal: AbortSignal.timeout(4000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The desktop icon. conhost --headless runs Node without a black window beside the
+ *  chat. The icon points at the kit's own copy when that copy has the chat, so it
+ *  keeps working whatever branch a working checkout is on. */
+function makeShortcut() {
+  const kept = path.join(OUT_ROOT, "source", "glaze", "scripts", "local-chat.mjs");
+  const target = path.resolve(fs.existsSync(kept) ? kept : SELF);
+  const q = (s) => `'${s.replace(/'/g, "''")}'`;
+  const ps = [
+    `$lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Glazed Web.lnk'`,
+    `$s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)`,
+    `$s.TargetPath = Join-Path $env:SystemRoot 'System32\\conhost.exe'`,
+    `$s.Arguments = ${q(`--headless "${process.execPath}" "${target}" --icon`)}`,
+    `$s.WorkingDirectory = ${q(path.resolve(OUT_ROOT))}`,
+    `$s.IconLocation = ${q(path.resolve(path.dirname(target), "..", "local-ai", "chat", "icon.ico"))}`,
+    `$s.Description = 'Write with the models on this computer'`,
+    `$s.Save()`,
+    `$lnk`,
+  ].join("; ");
+  execFile("powershell.exe", ["-NoProfile", "-Command", ps], { encoding: "utf8", windowsHide: true }, (e, out, err) => {
+    if (!e) return console.log(`The icon is on your desktop: ${out.trim()}`);
+    console.error(`Could not make the icon: ${(err || e.message).trim()}`);
+    process.exitCode = 1;
+  });
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("shortcut")) return makeShortcut();
+  const open = !args.includes("--no-open");
+  if (await running()) {
+    if (open) openWindow();
+    return console.log(`Already running at ${HOME}`);
+  }
+  server.on("error", (e) => {
+    tell(e.code === "EADDRINUSE" ? `The Glazed Web chat could not start, because another program is using its spot on this computer (port ${PORT}). Restart the computer and try again.` : `The Glazed Web chat could not start: ${e.message}`, () => process.exit(1));
+  });
+  server.listen(PORT, "127.0.0.1", () => {
+    console.log(`Glazed Web chat is at ${HOME}`);
+    if (open) openWindow();
+    // Merged rules come down in the background, as `run` does, never in the way.
+    if (FROM_SOURCE && staleHours() >= 6) execFile(process.execPath, [path.join(path.dirname(SELF), "local.mjs"), "refresh"], { windowsHide: true }, () => {});
+  });
+  // The page says it is open once a minute. Ten minutes of quiet means the window is
+  // closed: take the kit's own models off the graphics card and stop.
+  // After the computer sleeps, the clock has jumped and the page has not spoken yet: a
+  // gap between two of these checks is a sleep, so the count starts over.
+  let lastTick = Date.now();
+  let closing = false;
+  setInterval(async () => {
+    const slept = Date.now() - lastTick > 60000;
+    lastTick = Date.now();
+    if (slept) lastSeen = lastTick;
+    const quiet = () => !busy && Date.now() - lastSeen >= IDLE_MINUTES * 60000;
+    if (closing || !quiet()) return;
+    closing = true;
+    // A model that is answering someone else (`glazed run` in a terminal, LM Studio's
+    // own chat) is left alone, and so is one this kit does not use.
+    // Looked at four times, since `practice` is idle for a moment between pieces.
+    let loaded = [];
+    for (let n = 0; used && n < 4; n++) {
+      loaded = lmsList("ps") || [];
+      if (loaded.some((m) => m.status !== "idle")) loaded = [];
+      if (!loaded.length) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (quiet()) for (const m of loaded) if (Object.values(MODELS).some((k) => k.key === m.modelKey)) await lmsWait(["unload", m.identifier]);
+    if (quiet()) process.exit(0);
+    closing = false; // he came back while it was packing up
+  }, 5000);
+}
+await main();

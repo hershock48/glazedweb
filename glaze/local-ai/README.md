@@ -38,9 +38,50 @@ C:\ai-models\glazed-kit\drafts\  (you read it here)
 
 Nothing gets sent or deployed. Every draft waits for you.
 
+## The chat window
+
+Built 2026-12-16, because Kevin would rather type to it than run commands.
+Double-click **Glazed Web** on the desktop and type what you need:
+
+- "write a text to derek asking for the new menu, we need it by monday"
+- "shorter", "its thursday not friday", "take out the last line"
+- "what do we charge for a one page site?", "what is still open with devine"
+
+It works out whether you want something new written, a change to the last
+draft, or an answer. It finds the client by name and adds their file. When a
+name is in more than one file, like Katy, it asks which one. The first
+message of the day takes about 20 seconds while the model loads; after that a
+short email takes 4 to 20 seconds and a whole letter takes under a minute.
+
+On every draft:
+
+- **Copy** puts it on the clipboard. Nothing is ever sent for you.
+- **Edit it myself** saves your version beside the draft. Claude reads the two
+  together when you say "learn from my drafts".
+- The two boxes at the top change the kind of piece or the client, and it
+  writes it again.
+- Under the draft it lists what it still needs from you and anything it said
+  that nobody told it.
+
+**Teaching it.** Point at something you typed, choose "Make this a rule", and
+every matching job follows it from then on, with or without the internet. The
+rules are in `<kit>/private/lessons.md`, and "Rules you taught it" lists them
+and takes them off.
+
+**Attach** takes text files and pictures. A picture gets the screen review. For
+a PDF or a Word file, paste the words.
+
+It runs on this computer only. Chats are in `<kit>/chats/`; removing one moves
+it to `removed` inside that folder. Ten minutes after you close the window it
+takes the models off the graphics card and stops.
+
+If the icon is ever missing: `glazed shortcut`.
+
 ## On a day with no internet
 
-**The quick way.** Open PowerShell anywhere and run:
+**The quick way** is the chat window. It needs no connection.
+
+**From a terminal.** Open PowerShell anywhere and run:
 
 ```
 C:\ai-models\glazed-kit\glazed run email --task "Ask Dana for her hours by Friday" --facts C:\notes\dana.txt
@@ -136,9 +177,16 @@ by hand against a facts file:
 C:\ai-models\glazed-kit\glazed check draft.md --facts notes.txt
 ```
 
-What it cannot see is a wrong claim made of ordinary words ("you have no
-website"), or a real number attached to the wrong thing. Your read still
-counts.
+**And for made-up statements.** Matching cannot see a wrong claim made of
+ordinary words. Asked to tell someone their site was live, a draft added that
+"ordering is connected to your register". So the model also reads its own draft
+back, one sentence at a time, and names what nobody told it
+(`glaze/scripts/lib/claims.mjs`). The rewrite takes those out, and whatever is
+left is listed under the draft. On 33 short test drafts it caught all 18
+invented statements and wrongly questioned 4 of 55 good sentences.
+
+It is still a model reading, so it can miss one, and neither check sees a real
+number attached to the wrong thing. Your read still counts.
 
 **The practice test.** Work you approved becomes test jobs: the same facts
 in, your piece as the answer. Each draft gets a score out of 100 for made-up

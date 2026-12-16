@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { cut, indexBook, indexed, leaveSettled, openLibrary, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { cut, indexBook, indexed, leaveSettled, openLibrary, passagesOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
 import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
@@ -45,6 +45,22 @@ test("index a book, find a page, notice a changed book", () => {
   assert.equal(indexed(f), false);
 });
 
+test("short steps stay together, and the next passage follows", () => {
+  const steps = Array.from({ length: 60 }, (_, i) => `<h3>Step ${i + 1}</h3><p>Turn screw number ${i + 1} to the left until it is loose.</p>`).join("");
+  const ps = passagesOf(steps);
+  assert.ok(ps.length > 1 && ps.length < 6 && /Step 2: Turn screw number 2 /.test(ps[0].body));
+  const d = path.join(dir, "steps");
+  fs.mkdirSync(d);
+  makeZim(path.join(d, "s.zim"), [["C", "g", "Loose screw guide", "text/html", steps]]);
+  indexBook(path.join(d, "s.zim"), () => {});
+  const lib = openLibrary(d), hit = lib.search(["screw number 1"], 9).sort((a, b) => a.id - b.id)[0];
+  assert.match(lib.next(hit).body, /Turn screw/);
+  let n = hit, count = 1;
+  while ((n = lib.next(n))) count++;
+  assert.equal(count, ps.length);
+  lib.close();
+});
+
 test("a book with no words in it still goes on the shelf", () => {
   const d = path.join(dir, "maps");
   fs.mkdirSync(d);
@@ -67,7 +83,7 @@ test("every card is whole", () => {
 
 test("the right card comes up", () => {
   for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"]]) assert.ok(cards(q).includes(want), q);
-  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash"]) assert.deepEqual(cards(q), [], q);
+  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash", "how do i bleed the brakes", "bleeding a radiator", "how do i bleed air out of the lines"]) assert.deepEqual(cards(q), [], q);
 });
 
 test("the AI does not get to speak on what a card settles", () => {
@@ -82,4 +98,8 @@ test("a dose no page gave is caught", () => {
   assert.equal(strayDose("Take 500 mg every 8 hours.", "It is given three times a day."), true);
   assert.equal(strayDose("At most 4,000 mg a day [1].", "no more than 4000 mg"), false);
   assert.equal(strayDose("Use 2 boards and 14 gauge wire.", ""), false);
+  assert.equal(strayDose("Take 2 tablets.", "Wait 2 hours."), true);
+  assert.equal(strayDose("Give 2 teaspoons every four hours.", ""), true);
+  assert.equal(strayDose("2 teaspoons ground cumin", ""), false);
+  assert.equal(strayDose("Take 500 mg.", "250 to 500 milligrams"), false);
 });

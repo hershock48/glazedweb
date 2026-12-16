@@ -101,8 +101,8 @@ drafts stay out of it.
    `chat/emergencies.md`. When a question matches one it is on screen at once,
    before the model wakes up. The model is the second net: it reads the question
    for danger in wording the patterns miss. Any line of its answer that speaks on
-   what a card settles is taken out by the program. Start a question with "just
-   curious" to skip the cards.
+   what a card settles is taken out by the program. When you only want the background,
+   start with "just curious". A card still comes up if the model sees a real danger.
 2. **Then it looks in the books.** It searches the shelf, picks the pages that
    help, and answers from them. Each [number] is a page you can open and read.
 3. **When no page covers it, it says the answer is from memory.** Treat that like

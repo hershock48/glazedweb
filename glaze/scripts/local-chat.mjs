@@ -223,7 +223,7 @@ async function answer(c, { forced, signal, put }) {
   const index = clientList();
   const last = c.messages.findLast((m) => m.role === "you");
   const status = (text) => put({ status: text });
-  if (c.mode === "ask") return lookUp(c, last, { put, signal });
+  if (c.mode === "ask" || (!forced && !STUDIO.test(last.text) && sheet().some((s) => s.when.test(last.text)))) return lookUp(c, last, { put, signal });
   const progress = (step, n) =>
     status(
       {
@@ -432,6 +432,9 @@ function books() {
   library?.close();
   return (library = { ...openLibrary(BOOKS), was: now });
 }
+// Words that make it a piece of work, so "write a page about generator repair" is not an
+// emergency. Anything else that matches a card goes to the card, whichever button he used.
+const STUDIO = /\b(?:write|draft|rewrite|email|letter|proposal|website|web ?site|homepage|web ?page|copy|headline|post|client|invoice|quote|shorter|longer)\b/i;
 const sheet = () => readSheet(read(path.join(PAGE, "emergencies.md")));
 // A question that follows an emergency is still about it, so the model sees the steps.
 const stepsSeen = (first) => (first.length ? `STEPS ALREADY SHOWN:\n${first.map((f) => `${f.title}\n${f.text}`).join("\n\n")}\n\n` : "");
@@ -453,8 +456,8 @@ async function lookUp(c, last, { put, signal }) {
     }
     if (first.length > had) put({ first });
   };
-  const curious = /\bjust curious\b/i.test(last.text);
-  if (!curious) showSteps(SHEET.filter((s) => s.when.test(last.text)));
+  // "Just curious" quiets the word patterns. The model still looks for a real danger.
+  if (!/^\W*just curious\b/i.test(last.text)) showSteps(SHEET.filter((s) => s.when.test(last.text)));
   const progress = (step) => put({ status: { server: "Starting LM Studio", loading: "Waking up the AI. This takes about 20 seconds" }[step] });
   try {
     const id = await ensureModel(QWEN.key, QWEN.ctx, progress);
@@ -483,7 +486,7 @@ async function lookUp(c, last, { put, signal }) {
     // ground", and the model's own advice was to push him off it with a stick.
     const s = await quick(read(path.join(PAGE, "look.md")).trim().replace("{{cards}}", () => SHEET.map((x) => `- ${x.title}: ${x.about}`).join("\n")), withPictures(`${stepsSeen(before)}${question}`), obj({ searches: list({ type: "string" }, 4), danger: { type: "string", maxLength: 120 }, cards: list({ type: "string", enum: SHEET.map((x) => x.title) }, 2) }));
     // It once named the danger, "severe hypothermia", and picked no card for it.
-    if (!curious && s && !/^none\b/i.test(s.danger)) showSteps([...SHEET.filter((x) => s.cards.includes(x.title)), ...SHEET.filter((x) => x.when.test(s.danger))]);
+    if (s && !/^none\b/i.test(s.danger)) showSteps([...SHEET.filter((x) => s.cards.includes(x.title)), ...SHEET.filter((x) => x.when.test(s.danger))]);
     if (lib.books.length) {
       const hits = lib.search([...(s?.searches || []), ...(s ? [] : asked)].slice(0, 4), 16);
       if (hits.length) {
@@ -495,6 +498,10 @@ async function lookUp(c, last, { put, signal }) {
         pages = pick ? [...new Set(pick.use)].map((n) => hits[n - 1]).filter(Boolean) : hits.slice(0, 4);
       }
     }
+    // The cards from earlier in this chat bind a follow-up too. "Where do I put it?" has
+    // no word in it that a pattern could catch.
+    const earlier = SHEET.filter((x) => before.some((f) => f.title === x.title) && !first.some((f) => f.title === x.title));
+    const bound = [...settled, ...earlier.map((x) => x.settled)];
     const RESERVE = 1300;
     const system = `${read(path.join(PAGE, "ask.md")).trim()}\n\n${todayLine()}`;
     let room = QWEN.ctx - RESERVE - tokens(system) - tokens(question) - picTokens - 250;
@@ -506,6 +513,13 @@ async function lookUp(c, last, { put, signal }) {
       used.push(p);
       room -= tokens(p.body) + 40;
     }
+    // Room left over goes to reading on: a guide is worth more whole than started.
+    for (let i = 0; i < used.length && i < 2; i++)
+      for (let n = lib.next(used[i]), more = 0; n && more < 3 && tokens(n.body) + 20 < room - 400; n = lib.next(n), more++) {
+        if (used.some((u) => u.id === n.id && u.book === n.book)) break;
+        used[i] = { ...used[i], body: `${used[i].body}\n${n.head ? `${n.head}: ` : ""}${n.body}` };
+        room -= tokens(n.body) + 20;
+      }
     const files = (last.files || []).filter((f) => f.text).map((f) => `THE FILE ${f.name}:\n${f.text}`).join("\n\n");
     if (files && tokens(files) > room) throw new Stop("That file is too long for one question. Paste the part you are asking about.");
     put({ status: used.length ? `Reading ${used.length} page${used.length === 1 ? "" : "s"}` : "Thinking" });
@@ -513,12 +527,14 @@ async function lookUp(c, last, { put, signal }) {
     const r = await chat(
       id,
       [{ role: "system", content: system }, { role: "user", content: withPictures(`${shown}PAGES:\n${pagesText || "(none found)"}\n\n${files ? `${files}\n\n` : ""}${question}`) }],
-      { temp: 0.3, maxTokens: RESERVE, reasoning: QWEN.reasoning, onText: (text) => put({ text: leaveSettled(settled.length ? text.slice(0, text.lastIndexOf("\n") + 1) : text, settled) }), signal },
+      { temp: 0.3, maxTokens: RESERVE, reasoning: QWEN.reasoning, onText: (text) => put({ text: leaveSettled(bound.length ? text.slice(0, text.lastIndexOf("\n") + 1) : text, bound) }), signal },
     );
     if (!r.text) throw new Stop("It came back with nothing. Ask it again.");
     // Only a page it points to is listed as a source, and a number for a page that was
     // never there is taken out.
-    let text = leaveSettled(r.text, settled).replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "It had nothing to add to the steps above. If nobody is hurt and you want the background, ask again and start with \"just curious\".";
+    // It spoke on something an earlier card settles: the card goes back on screen.
+    showSteps(earlier.filter((x) => leaveSettled(r.text, [x.settled]) !== leaveSettled(r.text, [/(?!)/])));
+    let text = leaveSettled(r.text, bound).replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "Go by the steps above. They cover this.";
     if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");

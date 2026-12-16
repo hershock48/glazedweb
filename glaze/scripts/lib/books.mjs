@@ -19,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { openZim } from "./zim.mjs";
 
-const FORMAT = 1; // raise when the index changes shape, and old ones are built again
+const FORMAT = 2; // raise when the index changes shape, and old ones are built again
 const CHUNK = 1500; // characters in a passage: a few paragraphs, one subject
 // In a medical library, and not medicine: it answers questions with nonsense, in earnest.
 const LEAVE_OUT = /tongue diagnosis/i;
@@ -64,7 +64,17 @@ export function cut(text, size = CHUNK) {
   return out;
 }
 
-const passagesOf = (html) => sectionsOf(html).flatMap((s) => cut(s.text).map((body) => ({ head: s.head, body })));
+/** Passages of about CHUNK characters. Short sections in a row are kept together: a repair
+ *  guide is thirty steps of two lines each, and one step alone answers nothing. */
+export function passagesOf(html) {
+  const out = [];
+  for (const s of sectionsOf(html)) {
+    const last = out.at(-1);
+    if (last && last.body.length + s.text.length < CHUNK) last.body += `\n${s.head ? `${s.head}: ` : ""}${s.text}`;
+    else out.push(...cut(s.text).map((body) => ({ head: s.head, body })));
+  }
+  return out;
+}
 const dbOf = (file) => file.replace(/\.zim$/, ".db");
 const meta = (z, key) => {
   const e = z.find(`M/${key}`);
@@ -137,7 +147,7 @@ export function indexBook(file, say = console.log) {
   }
   db.exec("COMMIT");
   const put = db.prepare("INSERT INTO info VALUES(?,?)");
-  for (const [k, v] of Object.entries({ format: FORMAT, size: fs.statSync(file).size, title: meta(z, "Title") || path.basename(file, ".zim"), what: meta(z, "Description"), date: meta(z, "Date"), pages, skipped })) put.run(k, String(v));
+  for (const [k, v] of Object.entries({ format: FORMAT, size: fs.statSync(file).size, title: meta(z, "Title") || path.basename(file, ".zim"), what: meta(z, "Description"), date: meta(z, "Date"), pages, passages: id, skipped })) put.run(k, String(v));
   db.close();
   z.close();
   // A map or a set of videos has no words to find. It still goes on the shelf, to open.
@@ -171,47 +181,54 @@ export function openLibrary(dir) {
       if (!indexed(file)) continue;
       const db = new DatabaseSync(dbOf(file), { readOnly: true });
       const info = Object.fromEntries(db.prepare("SELECT k, v FROM info").all().map((r) => [r.k, r.v]));
-      books.push({ key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), db, zim: openZim(file) });
+      books.push({ key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), passages: Number(info.passages), db, zim: openZim(file) });
     }
 
-  /** The best passages across every book for a few ways of asking. Two kinds of rank are
-   *  joined: the index's own, and how many of the asked words a passage really has. */
+  const passage = (b, p) => {
+    const e = b.zim.entry(p.e);
+    const it = p.body === null ? passagesOf(b.zim.read(e).toString("utf8"))[p.n] : { head: "", body: p.body };
+    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head: it.head, body: it.body, page: p.page, url: e.url, ns: e.ns };
+  };
+
+  /** The best passages across every book for a few ways of asking. Each book's own ranking
+   *  only says what is best in that book, and the best a medical encyclopedia has on
+   *  "iphone 13 battery" is nonsense. So the books are judged against each other by which
+   *  of the asked words a passage really has, the rare ones counting most and a word in
+   *  the title counting double. */
   function search(queries, want = 12) {
-    const found = new Map();
-    for (const q of queries) {
-      const ts = terms(q);
-      if (!ts.length) continue;
-      const match = ts.map((t) => `"${t}"`).join(" OR ");
-      for (const b of books) {
-        const rows = b.db.prepare("SELECT rowid AS id, bm25(f, 5, 3, 1) AS r FROM f WHERE f MATCH ? ORDER BY r LIMIT 25").all(match);
-        rows.forEach((row, place) => {
-          const k = `${b.key}:${row.id}`;
-          const hit = found.get(k) || { b, id: row.id, score: 0 };
-          hit.score += 1 / (12 + place);
+    const found = new Map(), asked = queries.map(terms).filter((t) => t.length);
+    const all = [...new Set(asked.flat())];
+    const total = books.reduce((n, b) => n + b.passages, 0) || 1;
+    const weight = Object.fromEntries(all.map((t) => [t, Math.log(1 + total / (1 + books.reduce((n, b) => n + b.db.prepare("SELECT count(*) AS n FROM f WHERE f MATCH ?").get(`"${t}"`).n, 0)))]));
+    for (const ts of asked)
+      for (const b of books)
+        b.db.prepare("SELECT rowid AS id FROM f WHERE f MATCH ? ORDER BY bm25(f, 5, 3, 1) LIMIT 12").all(ts.map((t) => `"${t}"`).join(" OR ")).forEach(({ id }, place) => {
+          const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place };
+          hit.place = Math.min(hit.place, place);
           found.set(k, hit);
         });
-      }
-    }
-    const asked = terms(queries.join(" "));
-    const out = [];
-    const perPage = {};
-    for (const h of [...found.values()].sort((a, b) => b.score - a.score).slice(0, 60)) {
-      const p = h.b.db.prepare("SELECT * FROM p WHERE id=?").get(h.id);
-      const e = h.b.zim.entry(p.e);
-      let body = p.body, head = "";
-      if (body === null) {
-        const it = passagesOf(h.b.zim.read(e).toString("utf8"))[p.n];
-        if (!it) continue;
-        ({ body, head } = it);
-      }
-      const low = `${p.title} ${head} ${body}`.toLowerCase();
-      const has = asked.filter((t) => low.includes(t.length > 5 ? t.slice(0, -2) : t)).length / (asked.length || 1);
-      out.push({ book: h.b.key, bookTitle: h.b.title, title: p.title, head, body, page: p.page, url: e.url, ns: e.ns, score: h.score * (0.5 + has) });
+    const out = [], perPage = {};
+    for (const h of found.values()) {
+      const x = passage(h.b, h.b.db.prepare("SELECT * FROM p WHERE id=?").get(h.id));
+      if (!x) continue;
+      const top = `${x.title} ${x.head}`.toLowerCase(), low = x.body.toLowerCase();
+      const stem = (t) => (t.length > 5 ? t.slice(0, -2) : t);
+      const fit = (ts) => ts.reduce((n, t) => n + weight[t] * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0) / ts.reduce((n, t) => n + 2 * weight[t], 0);
+      const fits = asked.map(fit);
+      // A page of parts for sale has every word in its title and nothing to say.
+      const thin = Math.min(1, 0.6 + x.body.length / 1000);
+      out.push({ ...x, score: (Math.max(...fits) + fits.reduce((n, f) => n + f, 0) / fits.length + 0.3 / (1 + h.place)) * thin });
     }
     // Two passages from one page at most: five views of one article is one view.
-    return out.sort((a, b) => b.score - a.score).filter((x) => (perPage[`${x.book}/${x.url}/${x.page || ""}`] = (perPage[`${x.book}/${x.url}/${x.page || ""}`] || 0) + 1) <= 2).slice(0, want);
+    return out.sort((x, y) => y.score - x.score).filter((x) => (perPage[`${x.book}/${x.url}/${x.page || ""}`] = (perPage[`${x.book}/${x.url}/${x.page || ""}`] || 0) + 1) <= 2).slice(0, want);
   }
-  return { books, search, close: () => books.forEach((b) => { b.db.close(); b.zim.close(); }) };
+
+  /** The passage that follows this one on the same page or in the same book, or null. */
+  function next(x) {
+    const b = books.find((k) => k.key === x.book), now = b.db.prepare("SELECT * FROM p WHERE id=?").get(x.id), p = b.db.prepare("SELECT * FROM p WHERE id=?").get(x.id + 1);
+    return p && p.e === now.e ? passage(b, p) : null;
+  }
+  return { books, search, next, close: () => books.forEach((b) => { b.db.close(); b.zim.close(); }) };
 }
 
 /** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, text, source }]. */
@@ -238,9 +255,13 @@ export function leaveSettled(text, settled) {
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Is there an amount of medicine in the answer that no page gave? */
+/** Is there an amount of medicine in the answer that no page gave? The number and its
+ *  unit have to be on a page together. Kitchen measures count only in a line about
+ *  medicine, or every recipe would set this off. */
 export function strayDose(text, pages) {
-  const amounts = (s) => [...s.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/(\d+(?:\.\d+)?)\s*-?(?:mg|mcg|milligrams?|ml|milliliters?|cc|units|tablets?|pills?|capsules?)\b/gi)].map((m) => m[1]);
-  const known = new Set(pages.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)?/g) || []);
-  return amounts(text).some((n) => !known.has(n));
+  const UNITS = [["mg", "mg|milligrams?"], ["mcg", "mcg|micrograms?"], ["ml", "ml|milliliters?|cc"], ["unit", "units?"], ["pill", "tablets?|pills?|capsules?|caplets?"], ["g", "g|grams?"], ["tsp", "teaspoons?|tsp"], ["tbsp", "tablespoons?|tbsp"], ["drop", "drops?"], ["oz", "ounces?|oz"], ["puff", "puffs?"]];
+  const MEDICINE = /\bdos(?:e|es|age|ing)\b|medic|antibiotic|syrup|suspension|\bchild|\bgive\b|times a day|every \w+ hours|daily|\bmg\b/i;
+  const amounts = (s, all) => s.replace(/(\d),(?=\d{3})/g, "$1").split("\n").flatMap((l) => UNITS.flatMap(([u, re], i) => (all || i < 5 || MEDICINE.test(l) ? [...l.matchAll(new RegExp(`(\\d+(?:[./]\\d+)?)(?:\\s*(?:to|or|and|-|\u2013)\\s*(\\d+(?:[./]\\d+)?))?[\\s-]*(?:${re})\\b`, "gi"))].flatMap((m) => [m[1], m[2]].filter(Boolean).map((n) => n + u)) : [])));
+  const known = new Set(amounts(pages, true));
+  return amounts(text).some((x) => !known.has(x));
 }

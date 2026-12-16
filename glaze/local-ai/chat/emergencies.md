@@ -10,8 +10,8 @@ hand before relying on a change. Keep each one short enough to read while scared
 
 ## Heavy bleeding
 about: someone is losing a lot of blood from a cut or wound, in any words
-when: bleed|blood (?:is )?(?:pour|spurt|gush|everywhere)|\bgash|\bstab(?:bed)?\b|gunshot|\bshot in\b|amputat|sever(?:ed)? (?:finger|hand|arm|leg|foot|toe)|deep cut|cut (?:\w+ )?(?:\w+ )?(?:deep|bad|really)|tourniquet|(?:lot of|lots of|so much) (?:blood|red)\b|\bartery\b|squirting|nail ?gun|chain ?saw.{0,20}(?:leg|arm|hand|foot)
-settled: tourniquet|hemostat\b|clamp|pressure|pressing|\bpress\b|\bpack(?:ed|ing)?\b|wrist|elbow|\bcloth
+when: \bbleed(?:s|ing)?\b(?! (?:\w+ ){0,3}(?:brakes?|radiators?|lines?|valves?|air|clutch|system|pump|pipes?|calipers?|heaters?)\b)|blood (?:is )?(?:pour|spurt|gush|everywhere)|\bgash|\bstab(?:bed)?\b|gunshot|\bshot in\b|amputat|sever(?:ed)? (?:finger|hand|arm|leg|foot|toe)|deep cut|cut (?:\w+ )?(?:\w+ )?(?:deep|bad|really)|tourniquet|(?:lot of|lots of|so much) (?:blood|red)\b|\bartery\b|squirting|nail ?gun|chain ?saw.{0,20}(?:leg|arm|hand|foot)
+settled: tourniquet|hemostat\b|direct pressure|\bpress(?:ing|ure)?\b.{0,25}\b(?:wound|cut|bleed\w*|hard|down)|\b(?:wound|cut|bleed\w*).{0,25}\bpress|pack(?:ed|ing)? (?:the|it|that) |\bwrist\b|\belbow\b|stop the bleeding
 1. Call 911 if you can reach anyone.
 2. Press hard, right on the wound, with the cleanest cloth you have. Do not lift it to look. If blood soaks through, add more cloth on top.
 3. If it is an arm or a leg and pressing does not stop it, use a tourniquet. Put it 2 to 3 inches above the wound, between the wound and the body, never on a joint. Tighten until the bleeding stops. It will hurt.

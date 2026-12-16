@@ -352,10 +352,11 @@ async function ensureModel(model, ctx) {
     if (!(await serverUp())) die("The LM Studio server did not start. Open LM Studio and turn on the server in the Developer tab.");
     console.log("up.");
   }
-  const loaded = lmsList("ps") ?? [];
-  const same = loaded.find((m) => m.modelKey === model || m.identifier === model);
+  const loaded = lmsList("ps");
+  const same = loaded?.find((m) => m.modelKey === model || m.identifier === model);
   if (same && same.contextLength >= ctx && loaded.length === 1) return same.identifier;
-  if (loaded.length) lms(["unload", "--all"]);
+  // Unreadable counts as "something may be loaded": unloading nothing is harmless.
+  if (!loaded || loaded.length) lms(["unload", "--all"]);
   process.stdout.write(`Loading ${model} with ${ctx.toLocaleString("en-US")} tokens of memory... `);
   const t = Date.now();
   const r = lms(["load", model, "-c", String(ctx), "--gpu", "max", "-y"]);

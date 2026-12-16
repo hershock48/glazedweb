@@ -98,7 +98,7 @@ function listChats(find = "") {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(CHATS, f), "utf8"));
       if (q && !`${c.title} ${c.client || ""} ${c.messages.map((m) => m.text).join(" ")}`.toLowerCase().includes(q)) continue;
-      out.push({ id: c.id, title: c.title || "New chat", updated: c.updated });
+      out.push({ id: c.id, title: c.title || "New chat", updated: String(c.updated || c.created || "") });
     } catch {} // one file edited by hand should not hide every other chat
   }
   return out.sort((a, b) => b.updated.localeCompare(a.updated));
@@ -120,11 +120,12 @@ const ruleLines = () => (fs.existsSync(RULES) ? (read(RULES).split(/\n## Lessons
 function writeRules(lines) {
   fs.mkdirSync(PRIVATE, { recursive: true });
   fs.writeFileSync(
-    RULES,
+    RULES + ".tmp",
     "# Rules Kevin taught in the chat window\n\nOne line each, the same format as glaze/local-ai/lessons.md. They go out with every\n" +
       'matching job on this computer. When Kevin tells Claude "learn from my drafts", Claude\nreads these too and moves the ones that hold for everyone into the repo.\n\n## Lessons\n\n' +
       lines.join("\n") + (lines.length ? "\n" : ""),
   );
+  fs.renameSync(RULES + ".tmp", RULES); // whole or not at all, like the chats
 }
 const rules = () =>
   ruleLines().map((line) => {
@@ -243,6 +244,7 @@ async function answer(c, { forced, signal, put }) {
     status("Reading");
     want = await sortMessage(c, last, id, signal);
   }
+  if (want.want === "change" && !prev) want = { want: "talk", piece: null };
   const card = want.want === "change" ? prev.card : want.piece || "email";
 
   if (want.want === "write" && unsure) {
@@ -305,8 +307,9 @@ async function answer(c, { forced, signal, put }) {
   }).catch((e) => {
     if (!written || !raw) throw e;
     if (!signal.aborted) console.error(e);
-    fs.writeFileSync(outFile, raw + "\n");
-    return { final: raw, first: {}, c: { failed: true }, fc: null, claims: null };
+    // The file holds the newest pass that finished; `raw` is only ever the first.
+    const newest = fs.existsSync(outFile) ? read(outFile).trim() : raw;
+    return { final: newest, first: {}, c: { failed: true }, fc: null, claims: null };
   });
   const { body: text, missing } = splitDraft(w.final);
   // Blanks it left but did not list are still things Kevin has to supply.
@@ -468,7 +471,7 @@ const actions = {
     const text = String(b.text || "").replace(/\s+/g, " ").trim();
     if (text.length < 4) throw new Stop("Write the rule as a sentence first.");
     if (text.length > 400) throw new Stop("That is long for a rule. Keep it to a sentence or two.");
-    writeRules([...ruleLines(), `- ${today()} [${KINDS[b.on] ? b.on : "writing"}] ${text}`]);
+    writeRules([...ruleLines(), `- ${today()} [${Object.hasOwn(KINDS, b.on) ? b.on : "writing"}] ${text}`]);
     return rules();
   },
   "POST /api/unrule": (q, b) => {

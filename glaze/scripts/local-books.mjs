@@ -23,6 +23,17 @@ const DIR = process.env.GLAZED_BOOKS || path.join(OUT_ROOT, "books");
 const FROM = "https://download.kiwix.org/zim";
 const size = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 
+/** Each request may land on a different mirror, and some of them are slow to answer. */
+async function reach(url, opts) {
+  for (let left = 4; ; left--) {
+    try {
+      return await fetch(url, opts);
+    } catch {
+      if (!left) throw new Error("The Kiwix library did not answer. Check the internet connection and run it again.");
+    }
+  }
+}
+
 async function sha256(file) {
   const h = createHash("sha256");
   for await (const b of fs.createReadStream(file, { highWaterMark: 1 << 22 })) h.update(b);
@@ -40,10 +51,10 @@ async function add(what) {
   const name = `${path.posix.basename(what).replace(/\.zim$/, "")}.zim`, url = `${FROM}/${path.posix.dirname(what)}/${name}`;
   const file = path.join(DIR, name), part = `${file}.part`;
   if (!fs.existsSync(file)) {
-    const res = await fetch(`${url}.sha256`);
+    const res = await reach(`${url}.sha256`);
     const want = res.ok ? (await res.text()).trim().slice(0, 64) : "";
     if (!/^[0-9a-f]{64}$/.test(want)) throw new Error(`The Kiwix library has no book at ${url}`);
-    const head = await fetch(url, { method: "HEAD" });
+    const head = await reach(url, { method: "HEAD" });
     const bytes = Number(head.headers.get("content-length"));
     const free = fs.statfsSync(DIR), room = free.bavail * free.bsize, have = fs.existsSync(part) ? fs.statSync(part).size : 0;
     // The index is about a sixth of the book, and the computer needs room to breathe.

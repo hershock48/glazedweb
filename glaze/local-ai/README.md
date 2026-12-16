@@ -193,7 +193,7 @@ ordinary words. Asked to tell someone their site was live, a draft added that
 "ordering is connected to your register". So the model also reads its own draft
 back, one sentence at a time, and names what nobody told it
 (`glaze/scripts/lib/claims.mjs`). The rewrite takes those out, and whatever is
-left is listed under the draft. On 33 short test drafts it caught all 22
+left is listed under the draft. On 42 short test drafts it caught all 22
 invented statements and wrongly questioned 5 of 61 good sentences.
 
 It is still a model reading, so it can miss one, and neither check sees a real

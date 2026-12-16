@@ -216,7 +216,7 @@ export function openLibrary(dir) {
 
 /** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, text, source }]. */
 export function readSheet(md) {
-  return md.replace(/<!--[\s\S]*?-->/g, "").split(/\n## /).slice(1).map((s) => {
+  return md.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").split(/\n## /).slice(1).map((s) => {
     const [title, ...rest] = s.trim().split("\n");
     const line = (k) => rest.find((l) => l.startsWith(k))?.slice(k.length).trim() || "";
     return { title: title.trim(), about: line("about:"), when: new RegExp(line("when:"), "i"), settled: new RegExp(line("settled:"), "i"), text: rest.filter((l) => !/^(?:about|when|settled|Source):/.test(l)).join("\n").trim(), source: line("Source:") };

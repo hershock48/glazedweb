@@ -8,7 +8,8 @@ import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-const sheet = readSheet(fs.readFileSync(new URL("../../local-ai/chat/emergencies.md", import.meta.url), "utf8"));
+const sheetText = fs.readFileSync(new URL("../../local-ai/chat/emergencies.md", import.meta.url), "utf8");
+const sheet = readSheet(sheetText);
 const cards = (q) => sheet.filter((s) => s.when.test(q)).map((s) => s.title);
 
 test("a page comes apart at its headings, without its scripts and footnotes", () => {
@@ -57,6 +58,7 @@ test("a book with no words in it still goes on the shelf", () => {
 
 test("every card is whole", () => {
   assert.equal(sheet.length, 9);
+  assert.deepEqual(readSheet(sheetText.replace(/\r?\n/g, "\r\n")).map((s) => s.text), sheet.map((s) => s.text));
   for (const s of sheet) {
     assert.ok(s.about && s.source && /\n1\. |^1\. /.test(s.text), s.title);
     for (const r of [s.when, s.settled]) assert.ok(r.source !== "(?:)" && !r.test(""), `${s.title} matches everything`);

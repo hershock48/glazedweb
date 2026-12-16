@@ -78,6 +78,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { checkFacts, factLines, score, stripExamples } from "./lib/local-checks.mjs";
+import { parseList } from "./lib/lms-list.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -325,8 +326,12 @@ function clientNotes(slug, budget = 6000) {
 function lms(args) {
   if (!fs.existsSync(LMS)) die(`LM Studio's command line tool is not at ${LMS}. Open LM Studio once, or install the lms CLI.`);
   const r = spawnSync(LMS, args, { encoding: "utf8" });
-  return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || "") };
+  return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || ""), stdout: r.stdout || "" };
 }
+
+/** A list from lms (`ls`, `ps`), or null when it could not be read. Only stdout is
+ *  read: see lib/lms-list.mjs. Null is not an empty list, and callers say so. */
+const lmsList = (cmd) => parseList(lms([cmd, "--json"]).stdout);
 
 async function serverUp() {
   try {
@@ -347,11 +352,7 @@ async function ensureModel(model, ctx) {
     if (!(await serverUp())) die("The LM Studio server did not start. Open LM Studio and turn on the server in the Developer tab.");
     console.log("up.");
   }
-  const ps = lms(["ps", "--json"]);
-  let loaded = [];
-  try {
-    loaded = JSON.parse(ps.out.slice(ps.out.indexOf("[")));
-  } catch {}
+  const loaded = lmsList("ps") ?? [];
   const same = loaded.find((m) => m.modelKey === model || m.identifier === model);
   if (same && same.contextLength >= ctx && loaded.length === 1) return same.identifier;
   if (loaded.length) lms(["unload", "--all"]);
@@ -1143,13 +1144,12 @@ async function cmdDoctor() {
   const haveLms = fs.existsSync(LMS);
   console.log(`${ok(haveLms)}LM Studio command line tool${haveLms ? "" : ` (not at ${LMS})`}`);
   if (haveLms) {
-    const ls = lms(["ls", "--json"]);
-    let keys = [];
-    try {
-      keys = JSON.parse(ls.out.slice(ls.out.indexOf("["))).map((m) => m.modelKey);
-    } catch {}
-    for (const [alias, m] of Object.entries(MODELS)) {
-      const has = keys.includes(m.key);
+    const list = lmsList("ls");
+    // An unreadable list says nothing about what is on disk. Calling it "not
+    // downloaded" could send Kevin off to fetch 50 GB he already has.
+    if (!list) console.log(`${ok(false)}could not read LM Studio's list of models, so they are not checked. Open LM Studio, then run doctor again`);
+    for (const [alias, m] of list ? Object.entries(MODELS) : []) {
+      const has = list.some((x) => x.modelKey === m.key);
       console.log(`${ok(has)}model ${m.key} (${alias})${has ? "" : ": not downloaded"}`);
     }
   }

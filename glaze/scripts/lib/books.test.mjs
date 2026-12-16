@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { cut, indexBook, indexed, leaveSettled, openLibrary, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { makeZim } from "./zim-fixture.mjs";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+const sheet = readSheet(fs.readFileSync(new URL("../../local-ai/chat/emergencies.md", import.meta.url), "utf8"));
+const cards = (q) => sheet.filter((s) => s.when.test(q)).map((s) => s.title);
+
+test("a page comes apart at its headings, without its scripts and footnotes", () => {
+  const s = sectionsOf(`<head><title>x</title></head><script>bad()</script><p>${"A tire holds air. ".repeat(4)}<sup class="reference">[1]</sup></p><h2>Changing <i>it</i></h2><ul><li>${"Loosen the nuts &amp; lift. ".repeat(3)}</li></ul><h2>References</h2><p>${"Some book. ".repeat(9)}</p>`);
+  assert.deepEqual(s.map((x) => x.head), ["", "Changing it"]);
+  assert.match(s[1].text, /nuts & lift/);
+  assert.doesNotMatch(s[0].text, /bad|\[1\]/);
+});
+
+test("long text is cut at the end of a sentence and none is lost", () => {
+  const t = "This is one sentence of the page. ".repeat(200).trim();
+  const c = cut(t, 500);
+  assert.ok(c.length > 10 && c.every((x) => x.length <= 650 && x.endsWith(".")));
+  assert.equal(c.join(" "), t);
+});
+
+test("index a book, find a page, notice a changed book", () => {
+  const f = path.join(dir, "fix.zim");
+  const page = (t) => `<h1>${t}</h1><p>${`All about the ${t}. `.repeat(6)}</p>`;
+  makeZim(f, [["C", "Tire", "Changing a tire", "text/html", page("tire and the lug nuts")], ["C", "Phone", "Phone screen", "text/html", page("phone")], ["C", "Tongue", "Tongue Diagnosis", "text/html", page("tongue and the nuts")], ["M", "Title", "", "text/plain", "Fix it"]], { packed: true });
+  assert.equal(indexed(f), false);
+  assert.equal(indexBook(f, () => {}).passages, 2);
+  assert.equal(indexed(f), true);
+  const lib = openLibrary(dir);
+  const [hit, ...rest] = lib.search(["lug nut", "tires"], 5);
+  assert.equal(hit.title, "Changing a tire");
+  assert.match(hit.body, /lug nuts/);
+  assert.equal(hit.bookTitle, "Fix it");
+  assert.ok(!rest.some((h) => /Tongue/.test(h.title)));
+  assert.deepEqual(lib.search(["\"; DROP * (", "the"], 5), []);
+  lib.close();
+  fs.appendFileSync(f, "x");
+  assert.equal(indexed(f), false);
+});
+
+test("a book with no words in it still goes on the shelf", () => {
+  const d = path.join(dir, "maps");
+  fs.mkdirSync(d);
+  makeZim(path.join(d, "m.zim"), [["C", "tile", "", "image/png", "xx"], ["M", "Title", "", "text/plain", "Map"]]);
+  indexBook(path.join(d, "m.zim"), () => {});
+  const lib = openLibrary(d);
+  assert.equal(lib.books[0].title, "Map");
+  assert.deepEqual(lib.search(["road"]), []);
+  lib.close();
+});
+
+test("every card is whole", () => {
+  assert.equal(sheet.length, 9);
+  for (const s of sheet) {
+    assert.ok(s.about && s.source && /\n1\. |^1\. /.test(s.text), s.title);
+    for (const r of [s.when, s.settled]) assert.ok(r.source !== "(?:)" && !r.test(""), `${s.title} matches everything`);
+  }
+});
+
+test("the right card comes up", () => {
+  for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"]]) assert.ok(cards(q).includes(want), q);
+  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash"]) assert.deepEqual(cards(q), [], q);
+});
+
+test("the AI does not get to speak on what a card settles", () => {
+  const { settled } = sheet.find((s) => s.title === "Heavy bleeding");
+  const said = "The steps cover this. Here is the rest:\n\n1. **Shock.** Lay him down.\n2. **Placement.** Put the tourniquet between the wrist and the elbow.\n3. Keep him warm.";
+  assert.equal(leaveSettled(said, [settled]), "The steps cover this. Here is the rest:\n\n1. **Shock.** Lay him down.\n2. Keep him warm.");
+  assert.equal(leaveSettled("Do this:\n\n1. Loosen the tourniquet.", [settled]), "");
+  assert.equal(leaveSettled(said, []), said);
+});
+
+test("a dose no page gave is caught", () => {
+  assert.equal(strayDose("Take 500 mg every 8 hours.", "It is given three times a day."), true);
+  assert.equal(strayDose("At most 4,000 mg a day [1].", "no more than 4000 mg"), false);
+  assert.equal(strayDose("Use 2 boards and 14 gauge wire.", ""), false);
+});

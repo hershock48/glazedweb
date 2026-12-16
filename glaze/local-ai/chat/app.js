@@ -12,7 +12,7 @@ const api = async (path, data) => {
   return j;
 };
 
-let state = { chats: [], kinds: {}, clients: [], rules: [] };
+let state = { chats: [], kinds: {}, clients: [], rules: [], books: [] };
 let chat = null; // the open chat, or null for a new one
 let working = null; // { chat, status, text } while an answer is coming
 let files = [];
@@ -101,7 +101,7 @@ function drawChats(list = shown) {
     if (d !== day) nav.append(el("h2", { textContent: (day = d) }));
     nav.append(
       el("div", { className: `chat${chat?.id === c.id ? " on" : ""}` },
-        el("button", { className: "open", textContent: c.title, title: c.title, onclick: () => openChat(c.id) }),
+        el("button", { className: `open${c.ask ? " ask" : ""}`, textContent: c.title, title: c.title, onclick: () => openChat(c.id) }),
         el("button", { className: "del", textContent: "Remove", ariaLabel: `Remove ${c.title}`, onclick: () => remove(c.id).catch(fail) })));
   }
   if (!list.length) nav.append(el("p", { className: "none", textContent: $("find").value ? "Nothing matches that." : "Your chats will be listed here." }));
@@ -110,6 +110,7 @@ async function refresh() {
   state = await api("/api/state");
   $("asof").textContent = `Our rules as of ${/^\d/.test(state.asOf) ? new Date(`${state.asOf}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : state.asOf}`;
   $("rules-open").textContent = `Rules you taught it${state.rules.length ? ` (${state.rules.length})` : ""}`;
+  $("books-open").textContent = `Books${state.books.length ? ` (${state.books.length})` : ""}`;
   if (state.busy && !working) follow(state.busy);
   drawChats($("find").value ? await api(`/api/chats?find=${encodeURIComponent($("find").value)}`) : state.chats);
 }
@@ -122,8 +123,8 @@ async function openChat(id) {
     $("text").focus();
   } catch (e) { fail(e); }
 }
-function fresh() {
-  chat = null;
+function fresh(mode) {
+  chat = mode === "ask" ? { id: null, mode, title: "", messages: [] } : null;
   document.body.classList.remove("side");
   draw(true);
   $("text").focus();
@@ -139,7 +140,11 @@ async function remove(id) {
 const nearEnd = () => { const t = $("thread"); return t.scrollHeight - t.scrollTop - t.clientHeight < 80; };
 function draw(toEnd) {
   const end = toEnd || nearEnd();
+  const ask = chat?.mode === "ask";
   $("title").textContent = chat?.title || "";
+  $("text").placeholder = ask ? "Ask anything" : "What do you need?";
+  $("new").classList.toggle("here", !chat);
+  $("ask").classList.toggle("here", ask && !chat.id);
   $("rename").hidden = !chat?.id;
   const messages = chat?.messages || [];
   const typing = document.activeElement?.closest?.(".paper") && document.activeElement.dataset.file;
@@ -157,14 +162,26 @@ function draw(toEnd) {
   if (end) $("thread").scrollTop = $("thread").scrollHeight;
 }
 function hello() {
+  if (chat?.mode === "ask") return helloAsk();
   const tries = ["Write a short email asking a client for their photos", "What do we charge for a one-page site?", "Write the questions to ask a new bakery"];
   return el("div", { className: "hello" },
     el("h2", { textContent: "What do you need written?" }),
     el("p", { textContent: "Type it the way you would say it. Name the client if there is one, and put in any facts it should use. Then tell it what to change." }),
     el("div", { className: "tries" }, ...tries.map((t) => el("button", { textContent: t, onclick: () => { $("text").value = t; grow(); $("text").focus(); } }))));
 }
+function helloAsk() {
+  const tries = ["How do I make creek water safe to drink?", "How do I hook up a generator to run the fridge?", "What does appendicitis feel like?"];
+  const n = state.books.length;
+  return el("div", { className: "hello" },
+    el("h2", { textContent: "What do you want to know?" }),
+    el("p", { textContent: n ? `It looks in the ${n === 1 ? "book" : `${n} books`} on this computer, then answers and shows you the pages. It works with the internet out. It can still be wrong, so open the page before you do anything that could hurt someone.` : "There are no books on this computer yet, so it answers from memory. It can be wrong, so check anything that could hurt someone." }),
+    el("div", { className: "tries" }, ...tries.map((t) => el("button", { textContent: t, onclick: () => { $("text").value = t; grow(); $("text").focus(); } }))));
+}
+/* Emergency steps, exactly as they are in the kit. No model writes these. */
+const steps = (list) => (list || []).map((f) => el("section", { className: "first" }, el("h2", { textContent: f.title }), rich(f.text), el("p", { className: "from", textContent: `From: ${f.source}` })));
 function drawWorking() {
   return el("div", { id: "working" },
+    ...steps(working.first),
     working.text && el("div", { className: "talk", textContent: working.text }),
     el("div", { className: "work" }, el("i"), el("span", { textContent: working.status })));
 }
@@ -173,13 +190,22 @@ function drawMessage(m, i, last) {
     return el("div", { className: "you" },
       ...(m.files || []).map((f) => el("span", { className: "pill", textContent: f.name })),
       m.text && el("div", { className: "said", textContent: m.text }),
-      m.text && el("button", { className: "plain", textContent: "Make this a rule", onclick: () => teach(m.text) }));
+      m.text && chat?.mode !== "ask" && el("button", { className: "plain", textContent: "Make this a rule", onclick: () => teach(m.text) }));
   if (m.role === "draft") return drawDraft(m, i, last);
   if (m.role === "ask")
     return el("div", { className: "talk" }, el("p", { textContent: m.text }),
       last && el("div", { className: "tries" }, ...m.choices.map((c) => el("button", { textContent: c.label, disabled: Boolean(working), onclick: () => send(c.go ? { card: c.go } : { client: c.client }) }))));
   if (m.role === "note") return el("div", { className: "talk note" }, m.partial && rich(m.partial), el("p", { textContent: m.text }));
   const heads = (t) => el("p", { className: "heads", textContent: t });
+  if (m.looked)
+    return el("div", { className: "talk" }, ...steps(m.first), rich(m.text),
+      m.sources.length && el("div", { className: "pages" }, el("p", { textContent: "Open the page:" }),
+        ...m.sources.map((s) => el("a", { href: s.link, target: "_blank", rel: "noreferrer", textContent: `[${s.n}] ${s.title}${s.head ? `, ${s.head}` : ""}${s.page ? `, page ${s.page}` : ""}` }, el("small", { textContent: s.book })))),
+      !m.sources.length && m.text !== "Stopped." && heads(m.noBooks ? "This is from its memory. There are no books on this computer yet." : "This is from its memory, not from a book here. Check it before you count on it."),
+      m.memory?.length && m.sources.length && heads(`These numbers are not on the pages it read: ${[...new Set(m.memory)].join(", ")}. Check them.`),
+      m.dose && el("p", { className: "heads loud", textContent: "A dose in this answer did not come from a book. Do not take or give it until you have checked the label or asked a pharmacist." }),
+      m.cut && heads("It ran out of room there. Ask it to go on."),
+      m.dropped && heads("This chat is long, so it only went by the newest part. Start a new one for a new question."));
   return el("div", { className: "talk" }, rich(m.text),
     m.notGiven?.length && heads(`Not in your files, so check before you use it: ${[...new Set(m.notGiven.map((n) => n.shown))].join(", ")}`),
     m.cut && heads("It ran out of room there. Ask it to go on."),
@@ -267,6 +293,14 @@ function teach(text) {
     }, { className: "berry" })));
   rule.focus();
 }
+function showBooks() {
+  openBox("Books on this computer",
+    el("p", { textContent: state.books.length ? "They work with the internet out. Open one to read it yourself, or ask and it will find the page." : "None yet. Ask Claude to add some while you are online." }),
+    el("ul", {}, ...state.books.map((b) => el("li", {},
+      el("span", {}, b.title, el("small", { textContent: `${b.what.replace(/\.$/, "")}.${b.date ? ` From ${new Date(`${b.date}T12:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.` : ""}` })),
+      b.link && el("a", { href: b.link, target: "_blank", rel: "noreferrer", textContent: "Open", ariaLabel: `Open ${b.title}` })))),
+    el("div", { className: "acts-right" }, plainButton("Close", closeBox)));
+}
 function showRules() {
   openBox("Rules you taught it",
     el("p", { textContent: state.rules.length ? "These go out with every matching job, on top of the Glazed Web rules." : "None yet. Point at something you said in a chat and choose “Make this a rule”." }),
@@ -296,7 +330,7 @@ async function send(forced = null) {
   draw(true);
   let reached = false;
   try {
-    const r = await fetch("/api/send", { method: "POST", headers: { "x-glazed": "1" }, body: JSON.stringify({ id: c.id, ...(forced ? { forced } : { text, files: sending }) }) });
+    const r = await fetch("/api/send", { method: "POST", headers: { "x-glazed": "1" }, body: JSON.stringify({ id: c.id, mode: c.mode, ...(forced ? { forced } : { text, files: sending }) }) });
     if (!r.ok) throw new Error((await r.json()).error);
     reached = true;
     const dec = new TextDecoder();
@@ -311,6 +345,7 @@ async function send(forced = null) {
         const e = JSON.parse(l);
         if (e.chat) Object.assign(c, e.chat);
         if (e.status) working.status = e.status;
+        if (e.first) working.first = e.first;
         if (e.text) working.text = e.text;
         if (e.done) c.messages.push(e.done);
         if (e.unsaved) toast("This chat could not be saved to disk. Copy anything you need from it.");
@@ -326,7 +361,7 @@ async function send(forced = null) {
     // It never reached the kit: hand the message back, so nothing he typed is lost.
     if (!reached && !forced) {
       c.messages.pop();
-      if (chat === c && !c.id) chat = null;
+      if (chat === c && !c.id && !c.mode) chat = null;
       if (!$("text").value) $("text").value = text;
       files = sending;
       drawFiles();
@@ -389,7 +424,9 @@ $("file").onchange = () => { const list = [...$("file").files]; $("file").value 
 document.ondragover = (e) => { e.preventDefault(); document.body.classList.add("drop"); };
 document.ondragleave = (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); };
 document.ondrop = (e) => { e.preventDefault(); document.body.classList.remove("drop"); take([...e.dataTransfer.files]).catch(fail); };
-$("new").onclick = fresh;
+$("new").onclick = () => fresh();
+$("ask").onclick = () => fresh("ask");
+$("books-open").onclick = showBooks;
 $("menu").onclick = (e) => { e.stopPropagation(); document.body.classList.toggle("side"); };
 document.querySelector("main").onclick = () => document.body.classList.remove("side");
 document.onkeydown = (e) => { if (e.key === "Escape") document.body.classList.remove("side"); };

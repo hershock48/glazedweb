@@ -39,16 +39,21 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
+import { leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const PORT = Number(process.env.GLAZED_CHAT_PORT) || 4417;
 const HOME = `http://127.0.0.1:${PORT}`;
+// Pages from the books are served from their own address, so nothing in one can reach
+// the chats: to a browser, another port is another website.
+const SHELF = `http://127.0.0.1:${PORT + 1}`;
 const PAGE = path.join(KIT, "chat");
 const CHATS = path.join(OUT_ROOT, "chats");
 const REMOVED = path.join(CHATS, "removed");
 const DRAFTS = path.join(OUT_ROOT, "drafts");
 const RULES = path.join(PRIVATE, "lessons.md");
+const BOOKS = process.env.GLAZED_BOOKS || path.join(OUT_ROOT, "books");
 const IDLE_MINUTES = Number(process.env.GLAZED_CHAT_IDLE) || 10;
 const QWEN = MODELS.qwen;
 
@@ -93,7 +98,7 @@ function saveChat(c) {
     }
   }
 }
-const newChat = () => ({ id: `${today().replace(/-/g, "")}-${randomBytes(4).toString("hex")}`, title: "", created: new Date().toISOString(), client: null, messages: [] });
+const newChat = (mode) => ({ ...(mode === "ask" ? { mode } : {}), id: `${today().replace(/-/g, "")}-${randomBytes(4).toString("hex")}`, title: "", created: new Date().toISOString(), client: null, messages: [] });
 function listChats(find = "") {
   if (!fs.existsSync(CHATS)) return [];
   const q = find.trim().toLowerCase();
@@ -103,7 +108,7 @@ function listChats(find = "") {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(CHATS, f), "utf8"));
       if (q && !`${c.title} ${c.client || ""} ${c.messages.map((m) => m.text).join(" ")}`.toLowerCase().includes(q)) continue;
-      out.push({ id: c.id, title: c.title || "New chat", updated: String(c.updated || c.created || "") });
+      out.push({ id: c.id, title: c.title || "New chat", ask: c.mode === "ask", updated: String(c.updated || c.created || "") });
     } catch {} // one file edited by hand should not hide every other chat
   }
   return out.sort((a, b) => b.updated.localeCompare(a.updated));
@@ -177,7 +182,7 @@ async function sortMessage(c, last, id, signal) {
       schema: {
         type: "object",
         properties: {
-          want: { type: "string", enum: before.some((m) => m.role === "draft") ? ["write", "change", "talk"] : ["write", "talk"] },
+          want: { type: "string", enum: before.some((m) => m.role === "draft") ? ["write", "change", "talk", "other"] : ["write", "talk", "other"] },
           piece: { type: "string", enum: [...Object.keys(KINDS), "none"] },
         },
         required: ["want", "piece"],
@@ -218,6 +223,7 @@ async function answer(c, { forced, signal, put }) {
   const index = clientList();
   const last = c.messages.findLast((m) => m.role === "you");
   const status = (text) => put({ status: text });
+  if (c.mode === "ask") return lookUp(c, last, { put, signal });
   const progress = (step, n) =>
     status(
       {
@@ -271,6 +277,7 @@ async function answer(c, { forced, signal, put }) {
     want = await sortMessage(c, last, id, signal);
   }
   if (want.want === "change" && !prev) want = { want: "talk", piece: null };
+  if (want.want === "other") return lookUp(c, last, { put, signal });
   const card = want.want === "change" ? prev.card : want.piece || "email";
 
   // A reply goes to a business that came to us, and most of those are new. A client named
@@ -415,6 +422,127 @@ async function talk(c, last, { slug, index, put, progress, signal }) {
   return { role: "talk", text: r.text, notGiven: fc.hard.map((h) => ({ what: h.kind, shown: h.shown })), dropped, cut: r.finish === "length" };
 }
 
+/* ── Anything else: look it up in the books, then answer ───────────────────── */
+
+let library = null;
+/** Opened once, and again when a book has been added or taken away. */
+function books() {
+  const now = fs.existsSync(BOOKS) ? fs.readdirSync(BOOKS).filter((f) => f.endsWith(".db")).sort().join() : "";
+  if (library?.was === now) return library;
+  library?.close();
+  return (library = { ...openLibrary(BOOKS), was: now });
+}
+const sheet = () => readSheet(read(path.join(PAGE, "emergencies.md")));
+// A question that follows an emergency is still about it, so the model sees the steps.
+const stepsSeen = (first) => (first.length ? `STEPS ALREADY SHOWN:\n${first.map((f) => `${f.title}\n${f.text}`).join("\n\n")}\n\n` : "");
+const pageLink = (p) => `${SHELF}/${p.book}/${p.ns}/${p.url.split("/").map(encodeURIComponent).join("/")}${p.page ? `#page=${p.page}` : p.head ? `#:~:text=${encodeURIComponent(p.head).replace(/-/g, "%2D")}` : ""}`;
+
+/** A question that is not studio work. Three short jobs for the model: what to search
+ *  for, which pages help, and the answer. The steps in the emergency sheet go on screen
+ *  first, as written, with no model in the way: a small model asked about a deep saw cut
+ *  gave good advice and never mentioned a tourniquet (2026-12-16). */
+async function lookUp(c, last, { put, signal }) {
+  const asked = [c.messages.filter((m) => m.role === "you").at(-2)?.text, last.text].filter(Boolean);
+  const SHEET = sheet();
+  const settled = [], first = [];
+  const showSteps = (some) => {
+    const had = first.length;
+    for (const s of some) if (first.length < 2 && !first.some((f) => f.title === s.title)) {
+      first.push({ title: s.title, text: s.text, source: s.source });
+      settled.push(s.settled);
+    }
+    if (first.length > had) put({ first });
+  };
+  const curious = /\bjust curious\b/i.test(last.text);
+  if (!curious) showSteps(SHEET.filter((s) => s.when.test(last.text)));
+  const progress = (step) => put({ status: { server: "Starting LM Studio", loading: "Waking up the AI. This takes about 20 seconds" }[step] });
+  try {
+    const id = await ensureModel(QWEN.key, QWEN.ctx, progress);
+    const pictures = (last.files || []).filter((f) => f.image).map((f) => ({ type: "image_url", image_url: { url: `data:image/${path.extname(f.image).slice(1).replace("jpg", "jpeg")};base64,${fs.readFileSync(path.join(CHATS, "files", f.image)).toString("base64")}` } }));
+    const withPictures = (text) => (pictures.length ? [{ type: "text", text }, ...pictures] : text);
+    const picTokens = pictures.length * 1500;
+    const said = fitHistory(asMessages(c.messages.slice(0, c.messages.indexOf(last)), 600), 1200, tokens);
+    const before = c.messages.slice(0, c.messages.indexOf(last)).filter((m) => m.first).at(-1)?.first || [];
+    const talk = said.kept.map((m) => `${m.role === "user" ? "Kevin" : "You"}: ${m.content}`).join("\n\n");
+    const question = `${talk ? `THE CONVERSATION SO FAR:\n${talk}\n\n` : ""}KEVIN'S QUESTION:\n${last.text.slice(0, 6000) || "What is this, and what should I do about it?"}`;
+    const quick = async (system, user, schema) => {
+      const r = await chat(id, [{ role: "system", content: system }, { role: "user", content: user }], { temp: 0, maxTokens: 200, reasoning: QWEN.reasoning, signal, schema });
+      try {
+        return JSON.parse(r.text);
+      } catch {
+        return null;
+      }
+    };
+    const list = (items, max) => ({ type: "array", items, maxItems: max });
+    const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+
+    let pages = [];
+    const lib = books();
+    put({ status: lib.books.length ? "Looking in the books" : "Thinking" });
+    // The second net. The patterns in the sheet missed "touched a wire and hes on the
+    // ground", and the model's own advice was to push him off it with a stick.
+    const s = await quick(read(path.join(PAGE, "look.md")).trim().replace("{{cards}}", () => SHEET.map((x) => `- ${x.title}: ${x.about}`).join("\n")), withPictures(`${stepsSeen(before)}${question}`), obj({ searches: list({ type: "string" }, 4), danger: { type: "string", maxLength: 120 }, cards: list({ type: "string", enum: SHEET.map((x) => x.title) }, 2) }));
+    // It once named the danger, "severe hypothermia", and picked no card for it.
+    if (!curious && s && !/^none\b/i.test(s.danger)) showSteps([...SHEET.filter((x) => s.cards.includes(x.title)), ...SHEET.filter((x) => x.when.test(s.danger))]);
+    if (lib.books.length) {
+      const hits = lib.search([...(s?.searches || []), ...(s ? [] : asked)].slice(0, 4), 16);
+      if (hits.length) {
+        const pick = await quick(
+          "You get a question and a numbered list of pages found in reference books. Give the numbers of the pages that would help answer it, the most useful first, 5 at most. Leave out a page that only shares a word with the question. An empty list is right when none of them help.",
+          `${question.slice(0, 4000)}\n\nPAGES FOUND:\n${hits.map((h, i) => `${i + 1}. ${h.bookTitle}: ${h.title}${h.head ? `, ${h.head}` : ""}. ${h.body.replace(/\s+/g, " ").slice(0, 260)}`).join("\n")}`,
+          obj({ use: list({ type: "integer" }, 5) }),
+        );
+        pages = pick ? [...new Set(pick.use)].map((n) => hits[n - 1]).filter(Boolean) : hits.slice(0, 4);
+      }
+    }
+    const RESERVE = 1300;
+    const system = `${read(path.join(PAGE, "ask.md")).trim()}\n\n${todayLine()}`;
+    let room = QWEN.ctx - RESERVE - tokens(system) - tokens(question) - picTokens - 250;
+    if (room < 0) throw new Stop("That is more than it can hold at once. Ask about a shorter piece of it.");
+    const shown = stepsSeen(first.length ? first : before);
+    room -= tokens(shown);
+    const used = [];
+    for (const p of pages) if (tokens(p.body) + 40 < room) {
+      used.push(p);
+      room -= tokens(p.body) + 40;
+    }
+    const files = (last.files || []).filter((f) => f.text).map((f) => `THE FILE ${f.name}:\n${f.text}`).join("\n\n");
+    if (files && tokens(files) > room) throw new Stop("That file is too long for one question. Paste the part you are asking about.");
+    put({ status: used.length ? `Reading ${used.length} page${used.length === 1 ? "" : "s"}` : "Thinking" });
+    const pagesText = used.map((p, i) => `[${i + 1}] ${p.bookTitle}, "${p.title}"${p.head ? `, ${p.head}` : ""}${p.page ? `, page ${p.page}` : ""}:\n${p.body}`).join("\n\n");
+    const r = await chat(
+      id,
+      [{ role: "system", content: system }, { role: "user", content: withPictures(`${shown}PAGES:\n${pagesText || "(none found)"}\n\n${files ? `${files}\n\n` : ""}${question}`) }],
+      { temp: 0.3, maxTokens: RESERVE, reasoning: QWEN.reasoning, onText: (text) => put({ text: leaveSettled(settled.length ? text.slice(0, text.lastIndexOf("\n") + 1) : text, settled) }), signal },
+    );
+    if (!r.text) throw new Stop("It came back with nothing. Ask it again.");
+    // Only a page it points to is listed as a source, and a number for a page that was
+    // never there is taken out.
+    let text = leaveSettled(r.text, settled).replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "It had nothing to add to the steps above. If nobody is hurt and you want the background, ask again and start with \"just curious\".";
+    if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
+    const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+    const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");
+    return {
+      role: "talk",
+      looked: true,
+      text,
+      ...(first.length ? { first } : {}),
+      sources: cited.map((n) => ({ n, book: used[n - 1].bookTitle, title: used[n - 1].title, head: used[n - 1].head, page: used[n - 1].page, link: pageLink(used[n - 1]) })),
+      noBooks: !lib.books.length,
+      memory: fc.hard.map((h) => h.shown),
+      // Told never to give a dose without a page, it gave one for amoxicillin anyway.
+      dose: strayDose(text, pagesText),
+      dropped: said.dropped,
+      cut: r.finish === "length",
+    };
+  } catch (e) {
+    // Whatever went wrong with the model, the steps stay on screen.
+    if (!first.length) throw e;
+    if (!signal.aborted && !(e instanceof Stop)) console.error(e);
+    return { role: "talk", looked: true, first, text: signal.aborted ? "Stopped." : `The AI could not answer (${e.message}). The steps above do not need it.`, sources: [], memory: [] };
+  }
+}
+
 /* ── The server ────────────────────────────────────────────────────────────── */
 
 let busy = null; // the message being worked on: one model, one job at a time
@@ -461,6 +589,7 @@ const actions = {
   "GET /api/state": () => ({
     chats: listChats(),
     kinds: KINDS,
+    books: books().books.map(({ key, title, what, date, pages, zim }) => ({ title, what, date, pages, link: zim.main ? `${SHELF}/${key}/${zim.main.ns}/${zim.main.url.split("/").map(encodeURIComponent).join("/")}` : null })),
     clients: clientList().map((c) => ({ slug: c.slug, title: c.title })).sort((a, b) => a.title.localeCompare(b.title)),
     rules: rules(),
     asOf: FROM_SOURCE ? kitDate() : "a working copy",
@@ -523,7 +652,7 @@ const actions = {
 async function send(req, res) {
   const b = await bodyOf(req);
   if (busy) throw new Stop("Still working on the last message. Wait for it, or press Stop.");
-  const c = b.id ? loadChat(b.id) : newChat();
+  const c = b.id ? loadChat(b.id) : newChat(b.mode);
   let forced = null;
   if (b.forced) {
     if (!c.messages.some((m) => m.role === "you")) throw new Stop("There is nothing to write again yet.");
@@ -556,7 +685,7 @@ async function send(req, res) {
         put(e);
       },
     });
-    if (stop.signal.aborted && m.role !== "draft") throw new Error("stopped");
+    if (stop.signal.aborted && m.role !== "draft" && !m.first) throw new Error("stopped");
   } catch (e) {
     const stopped = stop.signal.aborted;
     if (!stopped && !(e instanceof Stop)) console.error(e);
@@ -631,6 +760,29 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+/** The books as web pages, so "page 46" can be opened and read. */
+const shelf = http.createServer((req, res) => {
+  const no = (code, text) => res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }).end(text);
+  try {
+    if (req.headers.host !== `127.0.0.1:${PORT + 1}` || req.method !== "GET") return no(403, "Not for you.");
+    const [, key, ns, ...rest] = (URL.parse(req.url, SHELF)?.pathname || "").split("/");
+    const b = books().books.find((x) => x.key === key);
+    const want = `${ns}/${rest.map(decodeURIComponent).join("/")}`;
+    const e = b?.zim.find(want);
+    if (!e) return no(404, "That page is not in this book.");
+    const here = `${e.ns}/${e.url}`;
+    if (here !== want) return res.writeHead(302, { location: `/${key}/${here.split("/").map(encodeURIComponent).join("/")}` }).end();
+    // Maps are little programs, and the small PDF libraries draw their list of books with
+    // one. Nothing else in a book needs to run.
+    const scripts = /^(?:maps_|zimgit-)/.test(key) ? "'self' 'unsafe-inline' 'unsafe-eval' blob:" : "'none'";
+    res.writeHead(200, { "content-type": e.mime, "x-content-type-options": "nosniff", "cache-control": "max-age=3600", "content-security-policy": `default-src 'self' data: blob: 'unsafe-inline'; script-src ${scripts}; frame-ancestors 'none'; form-action 'none'` });
+    res.end(b.zim.read(e));
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) no(500, "That page could not be read.");
+  }
+});
+
 /* ── Opening and closing ───────────────────────────────────────────────────── */
 
 /** From the desktop icon there is no console to read, so a problem gets a message box. */
@@ -698,6 +850,8 @@ async function main() {
   });
   server.listen(PORT, "127.0.0.1", () => {
     console.log(`Glazed Web chat is at ${HOME}`);
+    // Without this one the chat still works; only opening a book's page does not.
+    shelf.on("error", (e) => console.error(`The books cannot be opened as pages: ${e.message}`)).listen(PORT + 1, "127.0.0.1");
     if (open) openWindow();
     // Merged rules come down in the background, as `run` does, never in the way.
     if (FROM_SOURCE && staleHours() >= 6) execFile(process.execPath, [path.join(path.dirname(SELF), "local.mjs"), "refresh"], { windowsHide: true }, () => {});

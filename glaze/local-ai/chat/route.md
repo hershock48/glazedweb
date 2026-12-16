@@ -15,4 +15,8 @@ it. "shorter", "they are demos, not finished sites", "her name is Katy" and
 "talk": everything else. Questions, opinions, ideas, thanks, or asking about a
 draft without wanting it rewritten. When it could be either, pick "talk".
 
+"other": a question with nothing to do with the studio, its clients, websites or
+writing. First aid, wiring, a car, cooking, history, the weather, how a thing works.
+A client's own trade is still the studio's business when he wants words for them.
+
 For "write", also pick the kind of piece:

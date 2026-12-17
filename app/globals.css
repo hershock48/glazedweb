@@ -202,7 +202,20 @@
   /* menu */
   #menu { background: var(--cream-2); position: relative; }
   .menu-note { margin-top: 28px; text-align: center; font-size: 14px; color: var(--taupe); }
-  .menu-note a { color: var(--raspberry-ink); font-weight: 700; }
+  /* The 4px of vertical padding is the tap target, per standards.md: both
+     note links measured 17px tall, under the 24px floor, and now measure
+     25px. Padding on an inline box grows what a finger can hit without
+     moving a line, so nothing shifts. Fixed here at the class so every
+     note link gets it, including "How ordering works", which shipped at
+     17px. */
+  .menu-note a { color: var(--raspberry-ink); font-weight: 700; padding: 4px 0; }
+  /* a second note (the logo line under the ordering line) sits close to the
+     first so the two read as one block, where 28px each would read as two
+     separate sections. It is long enough to wrap at every width, and
+     unbalanced it left "fonts." alone on a last line at 390 and at 1440.
+     A browser without text-wrap: balance shows that orphan and nothing
+     worse. The first note is left alone: it is one line on a desktop. */
+  .menu-note + .menu-note { margin-top: 10px; text-wrap: balance; }
   /* the OPEN sign hangs off the glaze band's lip (cord tips reach the lip's
      underside at -56px; on phone widths that x lands on a drip lobe and it
      reads as hung from the drip instead, which is fine). It paints over the

@@ -90,6 +90,8 @@ Opened 2026-09-17 when the backlog moved into the repo. The pipeline decision (K
 - [ ] C07 (kevin) Branch protection on main in every repo: require a pull request and one review before merge. Both agents review each other; Kevin merges.
 - [ ] C08 (kevin) Tell the Codex thread to read AGENTS.md and handoff.md in the repo it is working in, and to retire its Documents copy of this backlog.
 - [ ] C09 (claude) Ruin the Party: proposal and demo built 2026-10-01 (repo `ruintheparty`, branch `claude/pitch`; studio side on `claude/happy-ramanujan-ir7g12`). Open before send: Kevin rules the price ($4,500 + $150 recommended), opens ruintheparty.com and the TikTok tag, creates the Vercel project and the ruintheparty.glazedweb.com host, runs second.mjs judge and prose on the letter. Client file: glaze/clients/ruintheparty.md.
+- [ ] C10 (claude) A logo and branding page on glazedweb.com, linked from the footer Services column, once two or three logos we designed exist to show. Until then the note under the menu and the question on /order are the whole mention (Kevin, 2026-12-17: "Add a mention"). The packages are drafted in the proposal section linked from glaze.md section 2.
+- [ ] C11 (kevin) Logo and brand work, three rulings: confirm or change the published $450 floor (lib/pricing.js, brandKit.from); set a peso price if /do should mention it; decide whether the agreement names a logo we design (a terms change, v1.2 in all three places). See handoff.md, 2026-12-17.
 
 ## Completion evidence
 

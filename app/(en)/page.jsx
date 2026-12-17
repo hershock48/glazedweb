@@ -164,6 +164,21 @@ export default function Home() {
             Take orders? We build the counter too: ordering on your own site, tied into your register, with no
             percentage commission. <a href="/online-ordering-website-michigan">How ordering works</a>
           </p>
+          {/* Logo and brand work, mentioned here and nowhere bigger. Kevin's
+              ask, 2026-12-17: "Add a mention". The number is the floor in
+              lib/pricing.js. That floor buys a logo on its own, so the
+              sentence says logo design starts there and leaves the brand kit
+              unpriced. Written as a statement because the note above already
+              opens on a question, and two in a row reads as a habit. The link
+              sits inside the first sentence and the note ends on the price
+              facts: a first draft closed on the link as its own short line and
+              tells.mjs counted it as a second landing line on the page. It
+              lands on /order, where the form asks whether the business has a
+              logo. EN-only: no peso price is set, so /do says nothing. */}
+          <p className="menu-note">
+            If you need a logo, <a href="/order">tell us on the order form</a> and we can design one along with your
+            site. Logo design starts at {usd(PRICING.us.brandKit.from)}, and a brand kit adds your colors and fonts.
+          </p>
         </div>
       </section>
 

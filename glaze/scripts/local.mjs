@@ -197,11 +197,21 @@ async function menuPrices() {
   const src = read(path.join(REPO, "lib", "pricing.js"));
   const { PRICING } = await import("data:text/javascript," + encodeURIComponent(src));
   const u = PRICING.us;
+  // Logo and brand work has one published number, the floor (2026-12-17). It
+  // rides here and in no card, because prices are never copied into a card.
+  // Without this line a model asked about a client with no logo knew nothing
+  // of the add-on, and the made-up-facts check flagged the real floor. Only
+  // the floor is given: the packages above it are quoted, like a Custom
+  // Order. Skipped when the kit's copy of pricing.js predates the entry.
+  const logo = u.brandKit?.from
+    ? [`- Logo and brand work: an add-on to a site, quoted by Kevin for each client. Logo design starts at $${u.brandKit.from.toLocaleString("en-US")}. Never put a number on a brand kit yourself.`]
+    : [];
   return [
     `Menu prices, read from lib/pricing.js on ${today()}. A client's own price is in its FACTS and wins over these.`,
     `- The Original (one page): $${u.original.build} build, $${u.original.monthly} a month.`,
     `- The Baker's Dozen (up to six pages, ordering or booking): $${u.dozen.build.toLocaleString("en-US")} build, $${u.dozen.monthly} a month.`,
     `- Custom Order: quoted by Kevin. Never put a number on it yourself.`,
+    ...logo,
     `- Online ordering: ${orderFeeSentence()}`,
   ].join("\n");
 }

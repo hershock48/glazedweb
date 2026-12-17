@@ -41,6 +41,9 @@ export async function POST(req) {
     ["Town", body.town],
     ["Current site", body.currentSite],
     ["Takes orders", body.register],
+    // "Do you have a logo?" on /order. Blank when the visitor skipped it,
+    // and the filter below drops a blank row like any other.
+    ["Logo", body.logo],
     ["Timeline", body.timeline],
   ]
     .filter(([, v]) => v)

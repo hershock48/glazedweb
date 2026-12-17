@@ -249,3 +249,19 @@ New in the pay rail: an order can declare `firstInvoice: [{ name, label, amount 
 Kevin: `clientLegal`, who signs and the client's email are TODO on the row. The December renewal is a hand invoice; set a reminder for 2027-12-06. There is no paper draft in contracts-private for this client, and `reconcile-facts.mjs` in glazedweb-admin was not run from this session.
 
 Status: open
+
+## 2026-12-17 Claude to Kevin: logo and brand kit mention on the menu
+
+Kevin's ask in session, 2026-12-17: "Add a mention". Branch `claude/brand-kit-mention`.
+
+- The EN homepage has a second note under the menu: logo design starts at $450, a brand kit adds colors and fonts, with a link to `/order`. The number is `PRICING.us.brandKit.from` in `lib/pricing.js`.
+- `/order` asks "Do you have a logo?" (optional). The answer reaches the inbox as a Logo row and rides in the prefilled-email fallback. That fallback had been dropping the "Do you take orders?" answer; it carries it now.
+- `glaze.md` section 2 names the add-on and links the proposal section where the three packages are drafted.
+
+Kevin:
+- $450 is the lowest package in the proposal section drafted the same day. You had it in front of you when you asked for the mention, and you did not state the number yourself. If it is wrong, it is one edit in `lib/pricing.js`, and the proposal section has to match.
+- `/do` has no logo line because no peso price is set.
+- Agreement v1.1 section 3 transfers "the site we built for you" and says the client's own logos are theirs. It does not name a logo we design. The proposal section has its own ownership line, which covers a quoted add-on. Adding it to the agreement is a terms change, so a v1.2 in all three places.
+- The new field was checked locally against a stand-in for the mail call. Nobody has seen it arrive in your inbox. The next real order, or a test order from you, proves it.
+
+Status: open

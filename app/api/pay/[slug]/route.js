@@ -20,7 +20,9 @@ import { stripeKey } from "@/lib/stripe";
  * the page no longer shows: paid in full means every build door redirects
  * to ?pay=paid; a part already paid means the full-fee doors redirect to
  * ?pay=part-paid and only the next part (another ?what=part) is sold.
- * The monthly door is refused while a plan is running, for the same reason.
+ * Both doors that start a monthly plan are refused while one is running, for
+ * the same reason. And when Stripe cannot say what is already paid or running,
+ * no door opens: the client is asked to try again, never sold it twice.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,12 +46,16 @@ export async function GET(req, { params }) {
   try {
     if (kind !== "monthly") {
       const status = await buildStatus(order);
+      if (status.unsure) return Response.redirect(`${back}?pay=failed&what=${kind}`, 303);
       if (status.state === "paid") return Response.redirect(`${back}?pay=paid`, 303);
       if (status.state === "part" && kind !== "part") return Response.redirect(`${back}?pay=part-paid`, 303);
-    } else if ((await monthlyStatus(order)).state === "active") {
-      // We send this link to the client, so it gets opened twice. A second
+    }
+    if (kind === "monthly" || kind === "both") {
+      // We send the monthly link to the client, so it gets opened twice. A second
       // Checkout would start a second plan and charge them twice a month.
-      return Response.redirect(`${back}?pay=running`, 303);
+      const plan = await monthlyStatus(order);
+      if (plan.unsure) return Response.redirect(`${back}?pay=failed&what=${kind}`, 303);
+      if (plan.state === "active") return Response.redirect(`${back}?pay=running&what=${kind}`, 303);
     }
     const url = kind === "monthly" ? await createMonthlyCheckout(order, origin) : await createBuildCheckout(order, origin, kind);
     // The click into Stripe, not the payment: paid is already known from

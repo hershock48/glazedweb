@@ -33,7 +33,7 @@ The full research, with a source for every line, is in the repo README.
 
 ## What we found
 
-- **The venue's web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the
+- **The venue's old web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the
   website on their Google listing, Birdeye and eventplanner.net, forwards to a "this domain
   is for sale" page on cwdesigning.com. Creative Web Designing (Lee Younkman, Coldwater) is
   the company that built the earlier DeVine's site and handed that domain over in 2026,

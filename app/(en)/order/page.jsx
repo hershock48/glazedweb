@@ -65,6 +65,12 @@ export default function OrderPage() {
         `Phone: ${payload.phone || ""}`,
         `Town: ${payload.town || ""}`,
         `Current site: ${payload.currentSite || "none"}`,
+        // The register answer was missing from this fallback until
+        // 2026-12-17: the server email carried it and this one dropped it,
+        // so an order that came through the mail app lost the one answer
+        // the ordering conversation starts from. Both selects ride here now.
+        `Takes orders: ${payload.register || ""}`,
+        `Logo: ${payload.logo || ""}`,
         `Timeline: ${payload.timeline || ""}`,
         "",
         "About the business / what they need:",
@@ -197,6 +203,22 @@ export default function OrderPage() {
                   <option value="Yes, on another register">Yes, on another register</option>
                   <option value="Phone orders only, want online">Phone orders only, want online ordering</option>
                   <option value="We don't take orders">We don&apos;t take orders</option>
+                </select>
+              </label>
+              {/* The second note under the menu on the homepage sends people
+                  here to say whether they need a logo (2026-12-17). A site
+                  cannot be designed around a logo that does not exist, so the
+                  answer decides whether design starts on day one or waits.
+                  Optional for the same reason as the register question. It
+                  reaches the inbox as "Logo" (app/api/order/route.js) and
+                  rides in the prefilled-email fallback above. */}
+              <label>
+                <span className="flabel">Do you have a logo?</span>
+                <select name="logo" defaultValue="">
+                  <option value="">Pick the closest</option>
+                  <option value="Yes, and I have the files">Yes, and I have the files</option>
+                  <option value="Yes, but it needs work">Yes, but it needs work</option>
+                  <option value="No, I need one">No, I need one</option>
                 </select>
               </label>
             </div>

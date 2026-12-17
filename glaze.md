@@ -106,6 +106,16 @@ Real quotes on file, for range: Chism Chicken Ranch at $500 plus $50 a month (an
 early friend price that predates the menu), Cascarelli's of Homer at $2,000
 plus $150, with its domain billed on top at $15 a year.
 
+**Logo and brand work is an add-on to a site, quoted per client** (since
+2026-12-17). The homepage publishes one number in a note under the menu: logo
+design starts at $450, which is `PRICING.us.brandKit.from` in `lib/pricing.js`.
+The order form asks whether the business has a logo. The packages behind that
+floor (a logo on its own, a brand kit with colors and fonts, a full identity)
+and their terms are drafted in the brand kit proposal section, a Claude doc at
+https://claude.ai/artifact/An6swALDFwjjProLajtYyc, and are not published. Its
+lowest package must match the floor. No peso price is set, so `/do` does not
+mention it.
+
 **The monthly covers hosting, security patching, updates, and small content
 edits.** It is not a license fee and it is not rent on the site. It buys care.
 

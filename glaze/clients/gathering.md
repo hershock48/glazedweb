@@ -39,7 +39,9 @@ The full research, with a source for every line, is in the repo README.
   the company that built the earlier DeVine's site and handed that domain over in 2026,
   before the 2026-10-14 launch; the venue's record was last changed 2026-10-20. Who holds
   the GoDaddy login is not confirmed. Search engines still list the old site's pages (a
-  shop, an incubator kitchen, shrub recipes).
+  shop, an incubator kitchen, shrub recipes). Kevin, 2026-12-17: the old address is being
+  dropped and is no longer theirs. The new one is `thegatheringmarshall.com`, unregistered
+  that day and not bought yet.
 - **The lounge's hours have been posted four different ways** since 2026-11-26. The newest
   post and Google agree; the announcement most people saw still says Monday to Friday. The
   first version of the letter said Google was wrong. It was not, and the letter was

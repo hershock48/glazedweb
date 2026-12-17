@@ -1067,5 +1067,14 @@ is summarised in the repo README under "The call of 2026-11-22".
   a Developer. Otter joins Zoom, Meet or Teams only, so that picks his
   meeting service. The consulting page now says calls are recorded by Otter
   (migas `92f2504`). When the monthly starts is Kevin's call, not settled.
+- 2026-12-17: mi-gas.net is on `client hold` at Squarespace and does not
+  resolve. The registry's last change was Dec 10. Cause not known yet:
+  unverified owner email or unpaid renewal (yearly date Dec 13).
+- Same day Jake asked, through Kevin, for the software to be called
+  "mi-gasmgmt". It reads "MI-Gas Mgmt" everywhere and lives at
+  mi-gasmgmt.vercel.app (RemoteGrowSolutions `8b88de8`). The old address
+  still answers. Exhibit A still says Remote Grow Solutions once. The live
+  demo's data only moves forward when the consultant presses "Rebuild the
+  demo facility" on /admin.
 - Still needed: his meeting link and which service, and a longer admin
   PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

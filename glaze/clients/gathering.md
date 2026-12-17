@@ -33,13 +33,16 @@ The full research, with a source for every line, is in the repo README.
 
 ## What we found
 
-- **The venue's web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the
+- **The venue's old web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the
   website on their Google listing, Birdeye and eventplanner.net, forwards to a "this domain
   is for sale" page on cwdesigning.com. Creative Web Designing (Lee Younkman, Coldwater) is
   the company that built the earlier DeVine's site and handed that domain over in 2026,
   before the 2026-10-14 launch; the venue's record was last changed 2026-10-20. Who holds
   the GoDaddy login is not confirmed. Search engines still list the old site's pages (a
-  shop, an incubator kitchen, shrub recipes).
+  shop, an incubator kitchen, shrub recipes). Kevin, 2026-12-17: the old address is being
+  dropped and is no longer theirs. The new one is `thegatheringmarshall.com`, bought on
+  our Vercel account. Its first year, $11.90, goes on her first monthly payment ($161.90),
+  and every payment after that is $150.
 - **The lounge's hours have been posted four different ways** since 2026-11-26. The newest
   post and Google agree; the announcement most people saw still says Monday to Friday. The
   first version of the letter said Google was wrong. It was not, and the letter was

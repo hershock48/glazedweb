@@ -31,6 +31,12 @@ each linking to the other.
 
 The full research, with a source for every line, is in the repo README.
 
+**Katy's notes, 2026-12-17 (through Kevin), overrule the above.** Reopening in January 2027. No
+farm tables (an eclectic mix), bonus room, tent or whiteboard, and alcohol is off the site. 32 seats
+outside, tables extra. The flower bar and The Linden are paid extras. Jason calls people back. She is
+setting new rates. The Linden's hours change in January. The venue's site is now seven pages, with a
+calendar of events.
+
 ## What we found
 
 - **The venue's old web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the

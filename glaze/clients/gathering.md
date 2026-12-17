@@ -1,6 +1,6 @@
 # The Gathering and The Linden
 
-**Repo** `gathering` (private) · **Hosts** gathering.glazedweb.com (proposal at `/`, the venue's demo at `/demo`) and linden.glazedweb.com (the lounge's demo; same project, its pages also at `/demo/linden`), all noindex · **Existing client, new job**, not signed · Built 2026-12-07 · nothing sent
+**Repo** `gathering` (private) · **Hosts** gathering.glazedweb.com (proposal at `/`, the venue's demo at `/demo`) and linden.glazedweb.com (the lounge's demo; its own repo `linden` and Vercel project since 2026-12-17, and old `/demo/linden` links redirect there), all noindex · **Existing client, new job**, not signed · Built 2026-12-07 · nothing sent
 
 **Two build pages, two agreements.** The Gathering: glazedweb.com/build/gathering and /agreement/gathering, registry row `gathering`. The Linden: glazedweb.com/build/linden and /agreement/linden, registry row `linden`. Both rows are in `lib/customOrders.js`.
 
@@ -56,7 +56,8 @@ The full research, with a source for every line, is in the repo README.
   brands in one profile, and list a cafe or bar inside a hotel as a case for its own. Two
   websites give each listing a site to point at.
 - **The Linden has no website and no menu online.** The announcement post is all there is.
-  `thelindenmarshall.com` was not registered on 2026-12-07.
+  Kevin, 2026-12-17: its address is `thelindenlounge.com`, bought on our Vercel account. Its
+  first year, $11.90, goes on the first monthly payment ($161.90), then $150 a month.
 - **The rates are on no page a host can open.** The Knot listing shows no prices; a pricing
   PDF sits on The Knot's servers unlinked and turned up in a search. The food and alcohol
   answer is in a Chamber news post, and the Our Story page went down with the old site (the
@@ -95,8 +96,7 @@ The full research, with a source for every line, is in the repo README.
 Who signs each agreement, as what entity, and at which email (both rows have an empty email
 and a legal name marked TODO); the pricing sheet read against the file; who pays the yearly
 fee on the new addresses; the day the room reopens and what is changing in it; January's
-hours for the lounge; The Linden's web address (the row carries thelindenmarshall.com
-as an unregistered suggestion); whether the incubator kitchen, the shop (Cinnamonkey Shrubs
+hours for the lounge; whether the incubator kitchen, the shop (Cinnamonkey Shrubs
 recipes were on the old site) and a wellness studio are still part of the business; which
 of the 2024 dinners and workshops are coming back; the footer credit wording; everything in
 the README's "Before launch" list.

@@ -95,9 +95,9 @@ is not about websites. **Ask anything** is the second button in the chat window.
 Type the question, or attach a picture of the thing. House rules, clients and
 drafts stay out of it.
 
-1. **Emergencies come first, and no model writes them.** Nine cards (bleeding,
-   not breathing, choking, poison, generators and carbon monoxide, electric
-   shock, burns, cold, water) hold fixed steps from official sources, in
+1. **Emergencies come first, and no model writes them.** Ten cards (bleeding,
+   not breathing, choking, a swallowed battery, poison, generators and carbon
+   monoxide, electric shock, burns, cold, water) hold fixed steps from official sources, in
    `chat/emergencies.md`. When a question matches one it is on screen at once,
    before the model wakes up. The model is the second net: it reads the question
    for danger in wording the patterns miss. Any line of its answer that speaks on
@@ -107,6 +107,9 @@ drafts stay out of it.
    help, and answers from them. Each [number] is a page you can open and read.
 3. **When no page covers it, it says the answer is from memory.** Treat that like
    advice from someone who read a lot and never did the job.
+4. **An amount no page gives is called out under the answer.** Medicine, canning,
+   bleach and lye. It has made up a honey dose for a swallowed battery and halved the
+   vinegar in canned tomatoes, so the bar with the pink edge means stop and check.
 
 It is a reference desk and not a doctor or an electrician. Open the page before
 doing anything that could hurt someone. It also needs power: with the grid down,
@@ -115,7 +118,8 @@ battery runs them. Keep the Kiwix and Organic Maps apps on a phone as the spare.
 
 How it measured on 2026-12-16: 22 emergencies in wording it had never been tuned
 on, 19 got the right card, and the AI put up no card on 12 ordinary questions (the
-word patterns put up two). One more rule was added after that count.
+word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the shelf,
+it was 51 of 52 emergencies. The miss: "taps are out, we have a rain barrel".
 
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
 library, with its word index beside it. `glazed books` lists them,

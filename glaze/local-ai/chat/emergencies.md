@@ -2,15 +2,16 @@
 "when" line (a regular expression), or when the model says it is what the "about" line
 describes. No model writes or changes these. "settled" is
 what the AI may not speak on once the steps are up: any line of its answer that matches
-is taken out. Every step and
-number came from the source named under it, gathered 2026-12-16. Carbon monoxide and
-poison were read on the official page itself. The rest came through search results
+is taken out. "instead" names a
+card this one replaces, because its steps would be wrong here. Every step and
+number came from the source named under it, gathered 2026-12-16. Carbon monoxide,
+poison and the swallowed battery (2026-12-18) were read on the official page itself. The rest came through search results
 quoting the pages named, because those sites refuse automated reading: check them by
 hand before relying on a change. Keep each one short enough to read while scared. -->
 
 ## Heavy bleeding
 about: someone is losing a lot of blood from a cut or wound, in any words
-when: \bbleed(?:s|ing)?\b(?! (?:\w+ ){0,3}(?:brakes?|radiators?|lines?|valves?|air|clutch|system|pump|pipes?|calipers?|heaters?)\b)|blood (?:is )?(?:pour|spurt|gush|everywhere)|\bgash|\bstab(?:bed)?\b|gunshot|\bshot in\b|amputat|sever(?:ed)? (?:finger|hand|arm|leg|foot|toe)|deep cut|cut (?:\w+ )?(?:\w+ )?(?:deep|bad|really)|tourniquet|(?:lot of|lots of|so much) (?:blood|red)\b|\bartery\b|squirting|nail ?gun|chain ?saw.{0,20}(?:leg|arm|hand|foot)
+when: \bbleed(?:s|ing)?\b(?! (?:\w+ ){0,3}(?:brakes?|radiators?|lines?|valves?|air|clutch|system|pump|pipes?|calipers?|heaters?)\b)|blood (?:is )?(?:pour|spurt|gush|everywhere)|\bgash|\bstab(?:bed)?\b|gunshot|\bshot in\b|amputat|sever(?:ed)? (?:finger|hand|arm|leg|foot|toe)|deep cut|cut (?:\w+ )?(?:\w+ )?(?:deep|bad|really)|tourniquet|(?:lot of|lots of|so much) (?:blood|red)\b|\bartery\b|squirting|nail ?gun|chain ?saw.{0,20}(?<!\bby )(?:leg|arm|hand|foot)
 settled: tourniquet|hemostat\b|direct pressure|\bpress(?:ing|ure)?\b.{0,25}\b(?:wound|cut|bleed\w*|hard|down)|\b(?:wound|cut|bleed\w*).{0,25}\bpress|pack(?:ed|ing)? (?:the|it|that) |\bwrist\b|\belbow\b|stop the bleeding
 1. Call 911 if you can reach anyone.
 2. Press hard, right on the wound, with the cleanest cloth you have. Do not lift it to look. If blood soaks through, add more cloth on top.
@@ -42,9 +43,20 @@ For an adult or a child over one who cannot cough, speak or breathe:
 4. If they go limp, lay them down, call 911 and start CPR.
 Source: American Heart Association, Mayo Clinic
 
+## Swallowed battery
+about: a button, coin or other battery was swallowed or may have been
+when: (?:swallow\w*|\bate|\beaten|\bchok\w*(?: on)?) (?:\w+ ){0,4}batter(?:y|ies)\b(?! (?:terminal|cable|tray|post|box|holder|acid))|\bbatter(?:y|ies)\b.{0,40}(?:swallow|in (?:his|her|their|my) (?:throat|stomach|belly))
+settled: honey|sucralfate|teaspoon|\bml\b|vomit|throw(?:ing)? up|\bwater\b|\bmilk\b|\beat\b|\bfood\b|\bdrink
+instead: Poison
+1. Go to the emergency room now, even if they look and feel fine. A stuck battery can burn through the throat in 2 hours. They need an X-ray right away. Call 911 if they have trouble breathing or collapse.
+2. Call the battery hotline on the way: 1-800-498-8666. Or Poison Help: 1-800-222-1222.
+3. Honey can slow the burn. Give it only if they are over 1 year old, can swallow, and it went down less than 12 hours ago: 2 teaspoons (10 mL) every 10 minutes, 6 times at most. Never wait for honey or stop to get it.
+4. Nothing else to eat or drink until the X-ray. Do not make them throw up.
+Source: National Capital Poison Center (poison.org/battery/guideline), CPSC
+
 ## Poison
 about: a chemical, cleaner, fumes or too much medicine got into someone's mouth, lungs, eyes or skin
-when: poison(?!ed? ivy|.?ivy|.?oak)|overdos|swallowed|\bdrank (?:some |the )?(?:bleach|antifreeze|gas|cleaner|fuel|kerosene)|took too (?:many|much)|bleach (?:and|with) ammonia|ammonia (?:and|with) bleach|(?:drain|oven|toilet|battery).{0,12}(?:cleaner|acid).{0,30}(?:eye|skin|mouth|hand|face)|got into (?:the|my|his|her) (?:pills|medicine|meds)|breath(?:ed|ing) in .{0,20}(?:fumes|gas|bleach|chemical)
+when: poison(?!ed? ivy|.?ivy|.?oak)|overdos|swallowed|\bdrank (?:some |the )?(?:bleach|antifreeze|gas|cleaner|fuel|kerosene)|took too (?:many|much)|(?:took|taken|gave|given) .{0,25}\b(?:double|twice|extra|wrong)\b.{0,25}\b(?:pills?|meds?|medicine|medication|doses?|tablets?)\b|bleach (?:and|with) ammonia|ammonia (?:and|with) bleach|(?:drain|oven|toilet|battery).{0,12}(?:cleaner|acid).{0,30}(?:eye|skin|mouth|hand|face)|got into (?:the|my|his|her) (?:pills|medicine|meds)|breath(?:ed|ing) in .{0,20}(?:fumes|gas|bleach|chemical)
 settled: vomit|throw(?:ing)? up|charcoal|ipecac|\bmilk\b|neutrali
 Poison Help, any hour, free: 1-800-222-1222.
 1. Call 911 instead if they collapse, have a seizure, have trouble breathing or cannot be woken.

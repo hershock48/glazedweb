@@ -207,7 +207,7 @@ function drawMessage(m, i, last) {
       !m.sources.length && m.near?.length && el("div", { className: "pages" }, el("p", { textContent: "The books have these close pages. Open one to check:" }),
         ...m.near.map((s) => el("a", { href: s.link, target: "_blank", rel: "noreferrer", textContent: where(s) }, el("small", { textContent: s.book })))),
       m.memory?.length && m.sources.length && heads(`These numbers are not on the pages it read: ${[...new Set(m.memory)].join(", ")}. Check them.`),
-      m.dose && el("p", { className: "heads loud", textContent: "A dose in this answer did not come from a book. Do not take or give it until you have checked the label or asked a pharmacist." }),
+      m.dose && el("p", { className: "heads loud", textContent: `${Array.isArray(m.dose) ? `No book here gives this amount: ${m.dose.join(", ")}.` : "A dose in this answer did not come from a book."} Do not use it until you have checked the label, a pharmacist or a tested recipe.` }),
       m.cut && heads("It ran out of room there. Ask it to go on."),
       m.dropped && heads("This chat is long, so it only went by the newest part. Start a new one for a new question."));
   return el("div", { className: "talk" }, rich(m.text),

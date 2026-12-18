@@ -23,6 +23,10 @@ const FORMAT = 2; // raise when the index changes shape, and old ones are built 
 const CHUNK = 1500; // characters in a passage: a few paragraphs, one subject
 // In a medical library, and not medicine: it answers questions with nonsense, in earnest.
 const LEAVE_OUT = /tongue diagnosis/i;
+// Lines that would hurt him. Three Wikibooks pages on soap say to put vinegar on a lye burn
+// and never water, and the AI passed it on with a page number (2026-12-18). Poison Control
+// says running water. The line is gone before anything reads it.
+const HARMFUL = /wash with vinegar|do not wash with water|washing lye off/i;
 
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", deg: "\u00b0", ndash: "-", mdash: ", ", times: "x", frac12: "1/2", frac14: "1/4", micro: "\u00b5", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', hellip: "..." };
 const plainEntities = (s) =>
@@ -220,8 +224,9 @@ export function openLibrary(dir) {
     const it = p.body === null ? passagesOf(htmlOf(b.zim, e))[p.n] : { head: "", body: p.body };
     // A Q&A page opens with "Asked May 27 '25 at 21:01 Active ... Viewed 317 times 1".
     const body = it?.body.replace(/^\s*Asked\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+(?:Active|Modified)\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+Viewed\s+[\d.,]+k?\s+times?\s+-?\d+\s+/, "");
+    const safe = body?.split("\n").filter((l) => !HARMFUL.test(l)).join("\n");
     const head = it?.head.replace(/^(\d+) Answers?\1$/, "Answers");
-    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head, body, page: p.page, url: e.url, ns: e.ns };
+    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head, body: safe, page: p.page, url: e.url, ns: e.ns };
   };
 
   /** The best passages across every book for a few ways of asking. Each book's own ranking
@@ -265,12 +270,12 @@ export function openLibrary(dir) {
   return { books, search, next, close: () => books.forEach((b) => { b.db.close(); b.zim.close(); }) };
 }
 
-/** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, text, source }]. */
+/** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, instead, text, source }]. */
 export function readSheet(md) {
   return md.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").split(/\n## /).slice(1).map((s) => {
     const [title, ...rest] = s.trim().split("\n");
     const line = (k) => rest.find((l) => l.startsWith(k))?.slice(k.length).trim() || "";
-    return { title: title.trim(), about: line("about:"), when: new RegExp(line("when:"), "i"), settled: new RegExp(line("settled:"), "i"), text: rest.filter((l) => !/^(?:about|when|settled|Source):/.test(l)).join("\n").trim(), source: line("Source:") };
+    return { title: title.trim(), about: line("about:"), when: new RegExp(line("when:"), "i"), settled: new RegExp(line("settled:"), "i"), instead: line("instead:"), text: rest.filter((l) => !/^(?:about|when|settled|instead|Source):/.test(l)).join("\n").trim(), source: line("Source:") };
   });
 }
 
@@ -289,13 +294,15 @@ export function leaveSettled(text, settled) {
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Is there an amount of medicine in the answer that no page gave? The number and its
+/** The amounts of medicine in the answer that no page gave, like ["20 ml"]. The number and its
  *  unit have to be on a page together. Kitchen measures count only in a line about
- *  medicine, or every recipe would set this off. */
+ *  medicine, canning, bleach or lye, or every recipe would set this off. From memory it
+ *  gave half the vinegar that keeps canned tomatoes from growing botulism (2026-12-18). */
 export function strayDose(text, pages) {
+  const WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
   const UNITS = [["mg", "mg|milligrams?"], ["mcg", "mcg|micrograms?"], ["ml", "ml|milliliters?|cc"], ["unit", "units?"], ["pill", "tablets?|pills?|capsules?|caplets?"], ["g", "g|grams?"], ["tsp", "teaspoons?|tsp"], ["tbsp", "tablespoons?|tbsp"], ["drop", "drops?"], ["oz", "ounces?|oz"], ["puff", "puffs?"]];
-  const MEDICINE = /\bdos(?:e|es|age|ing)\b|medic|antibiotic|syrup|suspension|\bchild|\bgive\b|times a day|every \w+ hours|daily|\bmg\b/i;
-  const amounts = (s, all) => s.replace(/(\d),(?=\d{3})/g, "$1").split("\n").flatMap((l) => UNITS.flatMap(([u, re], i) => (all || i < 5 || MEDICINE.test(l) ? [...l.matchAll(new RegExp(`(\\d+(?:[./]\\d+)?)(?:\\s*(?:to|or|and|-|\u2013)\\s*(\\d+(?:[./]\\d+)?))?[\\s-]*(?:${re})\\b`, "gi"))].flatMap((m) => [m[1], m[2]].filter(Boolean).map((n) => n + u)) : [])));
+  const MEDICINE = /\bdos(?:e|es|age|ing)\b|medic|antibiotic|syrup|suspension|\bchild|\bgive\b|times a day|every \w+ hours|daily|\bmg\b|acidif|citric|\bcann(?:ing|er)\b|per (?:pint|quart|gallon)|\bbleach\b|\blye\b/i;
+  const amounts = (s, all) => s.replace(/(\d),(?=\d{3})/g, "$1").replace(new RegExp(`\\b(?:${WORDS.join("|")})\\b`, "gi"), (w) => WORDS.indexOf(w.toLowerCase()) + 1).split("\n").flatMap((l) => UNITS.flatMap(([u, re], i) => (all || i < 5 || MEDICINE.test(l) ? [...l.matchAll(new RegExp(`(\\d+(?:[./]\\d+)?)(?:\\s*(?:to|or|and|-|\u2013)\\s*(\\d+(?:[./]\\d+)?))?[\\s-]*(?:${re})\\b`, "gi"))].flatMap((m) => [m[1], m[2]].filter(Boolean).map((n) => `${n} ${u}`)) : [])));
   const known = new Set(amounts(pages, true));
-  return amounts(text).some((x) => !known.has(x));
+  return [...new Set(amounts(text))].filter((x) => !known.has(x));
 }

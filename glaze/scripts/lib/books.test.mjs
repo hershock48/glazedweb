@@ -82,6 +82,17 @@ test("a textbook kept as an app is read from its data files, and a map is not se
   lib.close();
 });
 
+test("a line that would hurt him is gone before anything reads it", () => {
+  const d = path.join(dir, "soap");
+  fs.mkdirSync(d);
+  makeZim(path.join(d, "s.zim"), [["C", "soap", "Making soap", "text/html", "<h2>Safety</h2><p>Gloves and eyewear should be worn when handling the lye.</p><p>Wash with vinegar if you get some on your skin - DO NOT wash with water!</p><p>Stir the lye into the water until it has all dissolved.</p>"]]);
+  indexBook(path.join(d, "s.zim"), () => {});
+  const lib = openLibrary(d), [hit] = lib.search(["lye soap"]);
+  assert.match(hit.body, /Gloves[\s\S]*Stir the lye/);
+  assert.doesNotMatch(hit.body, /vinegar|DO NOT/);
+  lib.close();
+});
+
 test("a book with no words in it still goes on the shelf", () => {
   const d = path.join(dir, "maps");
   fs.mkdirSync(d);
@@ -94,7 +105,8 @@ test("a book with no words in it still goes on the shelf", () => {
 });
 
 test("every card is whole", () => {
-  assert.equal(sheet.length, 9);
+  assert.equal(sheet.length, 10);
+  for (const s of sheet) assert.ok(!s.instead || sheet.some((x) => x.title === s.instead), `${s.title} replaces a card that is not there`);
   assert.deepEqual(readSheet(sheetText.replace(/\r?\n/g, "\r\n")).map((s) => s.text), sheet.map((s) => s.text));
   for (const s of sheet) {
     assert.ok(s.about && s.source && /\n1\. |^1\. /.test(s.text), s.title);
@@ -103,8 +115,8 @@ test("every card is whole", () => {
 });
 
 test("the right card comes up", () => {
-  for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"]]) assert.ok(cards(q).includes(want), q);
-  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash", "how do i bleed the brakes", "bleeding a radiator", "how do i bleed air out of the lines"]) assert.deepEqual(cards(q), [], q);
+  for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"], ["my kid swallowed a button battery", "Swallowed battery"], ["i think my toddler ate one of the little batteries", "Swallowed battery"], ["the chainsaw hit his leg", "Heavy bleeding"], ["took double his heart pills by accident", "Poison"], ["i gave her the wrong medicine", "Poison"]]) assert.ok(cards(q).includes(want), q);
+  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash", "how do i bleed the brakes", "bleeding a radiator", "how do i bleed air out of the lines", "how do i sharpen a chainsaw by hand", "corrosion ate the battery terminal", "i took the wrong exit", "my drill battery wont hold a charge"]) assert.deepEqual(cards(q), [], q);
 });
 
 test("the AI does not get to speak on what a card settles", () => {
@@ -116,11 +128,14 @@ test("the AI does not get to speak on what a card settles", () => {
 });
 
 test("a dose no page gave is caught", () => {
-  assert.equal(strayDose("Take 500 mg every 8 hours.", "It is given three times a day."), true);
-  assert.equal(strayDose("At most 4,000 mg a day [1].", "no more than 4000 mg"), false);
-  assert.equal(strayDose("Use 2 boards and 14 gauge wire.", ""), false);
-  assert.equal(strayDose("Take 2 tablets.", "Wait 2 hours."), true);
-  assert.equal(strayDose("Give 2 teaspoons every four hours.", ""), true);
-  assert.equal(strayDose("2 teaspoons ground cumin", ""), false);
-  assert.equal(strayDose("Take 500 mg.", "250 to 500 milligrams"), false);
+  assert.deepEqual(strayDose("Take 500 mg every 8 hours.", "It is given three times a day."), ["500 mg"]);
+  assert.deepEqual(strayDose("At most 4,000 mg a day [1].", "no more than 4000 mg"), []);
+  assert.deepEqual(strayDose("Use 2 boards and 14 gauge wire.", ""), []);
+  assert.deepEqual(strayDose("Take 2 tablets.", "Wait 2 hours."), ["2 pill"]);
+  assert.deepEqual(strayDose("Give 2 teaspoons every four hours.", ""), ["2 tsp"]);
+  assert.deepEqual(strayDose("2 teaspoons ground cumin", ""), []);
+  assert.deepEqual(strayDose("Take 500 mg.", "250 to 500 milligrams"), []);
+  assert.deepEqual(strayDose("Give them four teaspoons (20 mL) of honey.", "Honey can reduce the injury."), ["20 ml", "4 tsp"]);
+  assert.deepEqual(strayDose("Add 1 tablespoon of 5% vinegar per pint jar.", "Keep the jars hot."), ["1 tbsp"]);
+  assert.deepEqual(strayDose("Give 2 teaspoons.", "give two teaspoons"), []);
 });

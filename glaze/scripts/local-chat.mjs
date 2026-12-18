@@ -449,12 +449,17 @@ async function lookUp(c, last, { put, signal }) {
   const SHEET = sheet();
   const settled = [], first = [];
   const showSteps = (some) => {
-    const had = first.length;
-    for (const s of some) if (first.length < 2 && !first.some((f) => f.title === s.title)) {
-      first.push({ title: s.title, text: s.text, source: s.source });
-      settled.push(s.settled);
+    let more = false;
+    for (const s of some) {
+      if (first.some((f) => f.title === s.title || SHEET.find((x) => x.title === f.title).instead === s.title)) continue;
+      // The Poison card says to give water. For a swallowed battery that is wrong.
+      const at = s.instead ? first.findIndex((f) => f.title === s.instead) : -1;
+      if (at < 0 && first.length > 1) continue;
+      first.splice(at < 0 ? first.length : at, 1, { title: s.title, text: s.text, source: s.source });
+      settled.splice(at < 0 ? settled.length : at, 1, s.settled);
+      more = true;
     }
-    if (first.length > had) put({ first });
+    if (more) put({ first });
   };
   // "Just curious" quiets the word patterns. The model still looks for a real danger.
   if (!/^\W*just curious\b/i.test(last.text)) showSteps(SHEET.filter((s) => s.when.test(last.text)));
@@ -504,7 +509,7 @@ async function lookUp(c, last, { put, signal }) {
     const bound = [...settled, ...earlier.map((x) => x.settled)];
     const RESERVE = 1300;
     const system = `${read(path.join(PAGE, "ask.md")).trim()}\n\n${todayLine()}`;
-    let room = QWEN.ctx - RESERVE - tokens(system) - tokens(question) - picTokens - 250;
+    let room = QWEN.ctx - RESERVE - tokens(system) - tokens(question) - picTokens - 350;
     if (room < 0) throw new Stop("That is more than it can hold at once. Ask about a shorter piece of it.");
     const shown = stepsSeen(first.length ? first : before);
     room -= tokens(shown);
@@ -523,21 +528,27 @@ async function lookUp(c, last, { put, signal }) {
     const files = (last.files || []).filter((f) => f.text).map((f) => `THE FILE ${f.name}:\n${f.text}`).join("\n\n");
     if (files && tokens(files) > room) throw new Stop("That file is too long for one question. Paste the part you are asking about.");
     put({ status: used.length ? `Reading ${used.length} page${used.length === 1 ? "" : "s"}` : "Thinking" });
-    const pagesText = used.map((p, i) => `[${i + 1}] ${p.bookTitle}, "${p.title}"${p.head ? `, ${p.head}` : ""}${p.page ? `, page ${p.page}` : ""}:\n${p.body}`).join("\n\n");
+    const dated = Object.fromEntries(lib.books.map((b) => [b.key, b.date]));
+    const pagesText = used.map((p, i) => `[${i + 1}] ${p.bookTitle}${/^\d{4}-\d\d/.test(dated[p.book] || "") ? ` (copied ${dated[p.book].slice(0, 7)})` : ""}, "${p.title}"${p.head ? `, ${p.head}` : ""}${p.page ? `, page ${p.page}` : ""}:\n${p.body}`).join("\n\n");
+    // Left to itself it said "the books do not cover this" with the right pages in front of
+    // it: brake pads for a grinding Honda, the season list for the Tigers' last title.
+    const lean = used.length ? "\n\nThe PAGES were picked because they look like they help with this. Read them before you decide. Build the answer on what they say, with their numbers, and add from memory only what they leave out. If they truly say nothing that helps, say so as you were told." : "";
     const r = await chat(
       id,
-      [{ role: "system", content: system }, { role: "user", content: withPictures(`${shown}PAGES:\n${pagesText || "(none found)"}\n\n${files ? `${files}\n\n` : ""}${question}`) }],
-      { temp: 0.3, maxTokens: RESERVE, reasoning: QWEN.reasoning, onText: (text) => put({ text: leaveSettled(bound.length ? text.slice(0, text.lastIndexOf("\n") + 1) : text, bound) }), signal },
+      [{ role: "system", content: system }, { role: "user", content: withPictures(`${shown}PAGES:\n${pagesText || "(none found)"}\n\n${files ? `${files}\n\n` : ""}${question}${lean}`) }],
+      // No chance in it: at 0.3 one answer in five had the watch trick pointing north.
+      { temp: 0, maxTokens: RESERVE, reasoning: QWEN.reasoning, onText: (text) => put({ text: leaveSettled(bound.length ? text.slice(0, text.lastIndexOf("\n") + 1) : text, bound) }), signal },
     );
     if (!r.text) throw new Stop("It came back with nothing. Ask it again.");
     // Only a page it points to is listed as a source, and a number for a page that was
     // never there is taken out.
     // It spoke on something an earlier card settles: the card goes back on screen.
     showSteps(earlier.filter((x) => leaveSettled(r.text, [x.settled]) !== leaveSettled(r.text, [/(?!)/])));
-    let text = leaveSettled(r.text, bound).replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "Go by the steps above. They cover this.";
+    let text = leaveSettled(r.text, bound).replace(/\[(?:from )?memory\]/gi, "(from memory)").replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "Go by the steps above. They cover this.";
     if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");
+    const stray = strayDose(text, pagesText);
     return {
       role: "talk",
       looked: true,
@@ -550,7 +561,7 @@ async function lookUp(c, last, { put, signal }) {
       noBooks: !lib.books.length,
       memory: fc.hard.map((h) => h.shown),
       // Told never to give a dose without a page, it gave one for amoxicillin anyway.
-      dose: strayDose(text, pagesText),
+      dose: stray.length ? stray : false,
       dropped: said.dropped,
       cut: r.finish === "length",
     };

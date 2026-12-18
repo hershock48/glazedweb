@@ -75,6 +75,30 @@ export function passagesOf(html) {
   }
   return out;
 }
+// The LibreTexts books are an app. index/page_N is an empty page that sends the browser
+// into it, and the words are in content/page_content_N.json as { htmlBody }.
+const APP_PAGE = /^content\/page_content_(\d+)\.json$/;
+
+/** A page's HTML, wherever its book keeps it. */
+export function htmlOf(z, e) {
+  if (e.mime !== "application/json") return z.read(e).toString("utf8");
+  const j = APP_PAGE.test(e.url) ? JSON.parse(z.read(e).toString("utf8")) : null;
+  return typeof j?.htmlBody === "string" ? j.htmlBody : "";
+}
+
+export function titleOf(z, e) {
+  const m = e.url.match(APP_PAGE);
+  return (m && z.find(`C/index/page_${m[1]}`)?.title) || e.title;
+}
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+/** An app book's page as a plain page to read, or null for any other kind of entry. */
+export function appPage(z, e, root) {
+  if (e.mime !== "application/json" || !APP_PAGE.test(e.url)) return null;
+  const title = esc(titleOf(z, e));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base href="${esc(root)}"><title>${title}</title><style>body{max-width:46em;margin:2em auto;padding:0 1em;font:17px/1.6 system-ui,sans-serif;color:#222}img{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body><h1>${title}</h1>${htmlOf(z, e)}</body></html>`;
+}
+
 const dbOf = (file) => file.replace(/\.zim$/, ".db");
 const meta = (z, key) => {
   const e = z.find(`M/${key}`);
@@ -116,7 +140,13 @@ export function indexBook(file, say = console.log) {
   let id = 0, pages = 0, skipped = 0;
   // By cluster, not by address: pages packed together are unpacked together, once.
   const list = [];
-  for (const e of z.entries()) if (e.redirect === undefined && /^(?:text\/html|application\/pdf)/.test(e.mime) && /[AC]/.test(e.ns)) list.push({ i: e.i, c: e.cluster, pdf: e.mime.startsWith("application/pdf") });
+  // A map's pages are place names that open the map. It goes on the shelf to open, and
+  // into no search: 46,000 town names would crowd out every real answer about a town.
+  const map = path.basename(file).startsWith("maps_");
+  // A Q&A book is mostly people's profiles and lists of questions. Only the questions,
+  // with their answers, are worth reading.
+  const qa = /stackexchange\.com_/.test(path.basename(file));
+  if (!map) for (const e of z.entries()) if (e.redirect === undefined && /[AC]/.test(e.ns) && (!qa || /^questions\/\d+\//.test(e.url)) && (/^(?:text\/html|application\/pdf)/.test(e.mime) || (e.mime === "application/json" && APP_PAGE.test(e.url)))) list.push({ i: e.i, c: e.cluster, pdf: e.mime.startsWith("application/pdf") });
   list.sort((a, b) => a.c - b.c || a.i - b.i);
   db.exec("BEGIN");
   for (const item of list) {
@@ -131,10 +161,11 @@ export function indexBook(file, say = console.log) {
           addF.run(id, title, "", body);
         }));
       } else {
-        if (LEAVE_OUT.test(e.title)) continue;
-        passagesOf(z.read(e).toString("utf8")).forEach(({ head, body }, n) => {
-          addP.run(++id, e.i, n, null, e.title, null);
-          addF.run(id, e.title, head, body);
+        const title = titleOf(z, e);
+        if (LEAVE_OUT.test(title)) continue;
+        passagesOf(htmlOf(z, e)).forEach(({ head, body }, n) => {
+          addP.run(++id, e.i, n, null, title, null);
+          addF.run(id, title, head, body);
         });
       }
       if (++pages % 5000 === 0) {
@@ -186,8 +217,11 @@ export function openLibrary(dir) {
 
   const passage = (b, p) => {
     const e = b.zim.entry(p.e);
-    const it = p.body === null ? passagesOf(b.zim.read(e).toString("utf8"))[p.n] : { head: "", body: p.body };
-    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head: it.head, body: it.body, page: p.page, url: e.url, ns: e.ns };
+    const it = p.body === null ? passagesOf(htmlOf(b.zim, e))[p.n] : { head: "", body: p.body };
+    // A Q&A page opens with "Asked May 27 '25 at 21:01 Active ... Viewed 317 times 1".
+    const body = it?.body.replace(/^\s*Asked\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+(?:Active|Modified)\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+Viewed\s+[\d.,]+k?\s+times?\s+-?\d+\s+/, "");
+    const head = it?.head.replace(/^(\d+) Answers?\1$/, "Answers");
+    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head, body, page: p.page, url: e.url, ns: e.ns };
   };
 
   /** The best passages across every book for a few ways of asking. Each book's own ranking

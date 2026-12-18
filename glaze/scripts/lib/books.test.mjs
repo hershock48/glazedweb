@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { cut, indexBook, indexed, leaveSettled, openLibrary, passagesOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { appPage, cut, indexBook, indexed, leaveSettled, openLibrary, passagesOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
 import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
@@ -58,6 +58,27 @@ test("short steps stay together, and the next passage follows", () => {
   let n = hit, count = 1;
   while ((n = lib.next(n))) count++;
   assert.equal(count, ps.length);
+  lib.close();
+});
+
+test("a textbook kept as an app is read from its data files, and a map is not searched", () => {
+  const d = path.join(dir, "app");
+  fs.mkdirSync(d);
+  const words = "Oxygen is carried by the blood and given through a mask or a nasal tube. ".repeat(3);
+  makeZim(path.join(d, "lt.zim"), [["C", "index/page_5", "5.1: Oxygen Therapy", "text/html", '<meta http-equiv="refresh" content="0;URL=../index.html#/x">'], ["C", "content/page_content_5.json", "", "application/json", JSON.stringify({ htmlBody: `<p>${words}</p>` })], ["C", "content/config.json", "", "application/json", '{"a":1}']]);
+  const qa = (t) => `<h1>${t}</h1><p>${"Turn off the breaker before you change the outlet, then test it. ".repeat(3)}</p>`;
+  makeZim(path.join(d, "diy.stackexchange.com_en_all.zim"), [["C", "questions/12/how-do-i-change-an-outlet", "How do I change an outlet?", "text/html", qa("How do I change an outlet?")], ["C", "users/7/sam", "User Sam", "text/html", qa("Sam")], ["C", "questions/tagged/outlet_page=2", "questions/tagged/outlet_page=2", "text/html", qa("Outlet")]]);
+  assert.equal(indexBook(path.join(d, "diy.stackexchange.com_en_all.zim"), () => {}).pages, 1);
+  makeZim(path.join(d, "maps_x.zim"), [["C", "search/Marshall", "Marshall", "text/html", `<p>${"Navigating to your location. Marshall. ".repeat(4)}</p>`]]);
+  assert.equal(indexBook(path.join(d, "lt.zim"), () => {}).passages, 1);
+  assert.equal(indexBook(path.join(d, "maps_x.zim"), () => {}).passages, 0);
+  const lib = openLibrary(d), [hit] = lib.search(["oxygen mask"]);
+  assert.equal(hit.title, "5.1: Oxygen Therapy");
+  assert.match(hit.body, /nasal tube/);
+  assert.deepEqual(lib.search(["marshall"]), []);
+  const z = lib.books.find((b) => b.key === "lt").zim;
+  assert.match(appPage(z, z.find("C/content/page_content_5.json"), "/lt/C/"), /<h1>5\.1: Oxygen Therapy<\/h1><p>Oxygen/);
+  assert.equal(appPage(z, z.find("C/content/config.json"), "/lt/C/"), null);
   lib.close();
 });
 

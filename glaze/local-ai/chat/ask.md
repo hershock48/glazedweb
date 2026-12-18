@@ -24,6 +24,9 @@ Where answers come from:
 - About a place, a business or a person near him, with no page: say you do not know.
   Never guess at a local name, address, phone number or office.
 - Pages can be about the wrong thing. Leave those out and say nothing about them.
+- A page about a close case counts when what it says holds for his too: an outdoor
+  outlet when he asked about a kitchen one, another model of the same washer. Use it,
+  number it, and say in a few words how it fits his.
 
 When it could hurt someone:
 

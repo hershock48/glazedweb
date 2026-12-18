@@ -39,7 +39,7 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
-import { leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
+import { appPage, leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -544,6 +544,9 @@ async function lookUp(c, last, { put, signal }) {
       text,
       ...(first.length ? { first } : {}),
       sources: cited.map((n) => ({ n, book: used[n - 1].bookTitle, title: used[n - 1].title, head: used[n - 1].head, page: used[n - 1].page, link: pageLink(used[n - 1]) })),
+      // It read pages on a kitchen GFCI tripping in the rain, judged them to be about outdoor
+      // ones, and answered from memory. He can still open them and judge for himself.
+      near: cited.length ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p) })),
       noBooks: !lib.books.length,
       memory: fc.hard.map((h) => h.shown),
       // Told never to give a dose without a page, it gave one for amoxicillin anyway.
@@ -791,6 +794,10 @@ const shelf = http.createServer((req, res) => {
     // Maps are little programs, and the small PDF libraries draw their list of books with
     // one. Nothing else in a book needs to run.
     const scripts = /^(?:maps_|zimgit-)/.test(key) ? "'self' 'unsafe-inline' 'unsafe-eval' blob:" : "'none'";
+    // A textbook kept as an app is shown as a plain page, with no app and no scripts.
+    const page = appPage(b.zim, e, `/${key}/C/`);
+    const csp = `default-src 'self' data: blob: 'unsafe-inline'; script-src ${page ? "'none'" : scripts}; frame-ancestors 'none'; form-action 'none'`;
+    if (page) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff", "content-security-policy": csp }).end(page);
     res.writeHead(200, { "content-type": e.mime, "x-content-type-options": "nosniff", "cache-control": "max-age=3600", "content-security-policy": `default-src 'self' data: blob: 'unsafe-inline'; script-src ${scripts}; frame-ancestors 'none'; form-action 'none'` });
     res.end(b.zim.read(e));
   } catch (e) {

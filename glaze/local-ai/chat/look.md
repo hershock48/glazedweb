@@ -7,7 +7,9 @@ Give 3 searches, each 2 to 5 plain words. Use the words a book would use, not hi
 "wound packing pressure". Cover the main thing first, then the next thing he will need.
 Then "danger": in a few words, what is hurting someone right now, or could in the next
 hour if he goes ahead. Write "none" for a question that is only curious, about caring
-for someone after the danger has passed, or about anything else.
+for someone after the danger has passed, or about anything else. A problem in the house
+where nobody is hurt and he is not about to do something risky is "none" too: a breaker
+or outlet that keeps tripping, a chirping smoke alarm, a pilot light that goes out.
 
 Then "cards": the emergency cards that fit that danger, the closest one first, two at
 most. An empty list when the danger is none or no card fits.

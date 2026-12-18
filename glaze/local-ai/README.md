@@ -88,6 +88,45 @@ takes the models off the graphics card and stops.
 
 If the icon is ever missing: `glazed shortcut`.
 
+## Ask anything
+
+Built 2026-12-16, for the day the power or the internet is out and the question
+is not about websites. **Ask anything** is the second button in the chat window.
+Type the question, or attach a picture of the thing. House rules, clients and
+drafts stay out of it.
+
+1. **Emergencies come first, and no model writes them.** Twelve cards (bleeding,
+   not breathing, choking, both of those for a baby, a swallowed battery, poison, generators and carbon
+   monoxide, electric shock, burns, cold, water) hold fixed steps from official sources, in
+   `chat/emergencies.md`. When a question matches one it is on screen at once,
+   before the model wakes up. The model is the second net: it reads the question
+   for danger in wording the patterns miss. Any line of its answer that speaks on
+   what a card settles is taken out by the program. When you only want the background,
+   start with "just curious". A card still comes up if the model sees a real danger.
+2. **Then it looks in the books.** It searches the shelf, picks the pages that
+   help, and answers from them. Each [number] is a page you can open and read.
+3. **When no page covers it, it says the answer is from memory.** Treat that like
+   advice from someone who read a lot and never did the job.
+4. **An amount no page gives is called out under the answer.** Medicine, canning,
+   bleach and lye. It has made up a honey dose for a swallowed battery and halved the
+   vinegar in canned tomatoes, so the bar with the pink edge means stop and check.
+
+It is a reference desk and not a doctor or an electrician. Open the page before
+doing anything that could hurt someone. It also needs power: with the grid down,
+this computer and its graphics card run only as long as a generator or a big
+battery runs them. Keep the Kiwix and Organic Maps apps on a phone as the spare.
+
+How it measured on 2026-12-16: 22 emergencies in wording it had never been tuned
+on, 19 got the right card, and the AI put up no card on 12 ordinary questions (the
+word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the shelf,
+it was 55 of 58 emergencies, and the three it missed have their own patterns now.
+
+**The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
+library, with its word index beside it. `glazed books` lists them,
+`glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it arrived
+whole and indexes it (names are at download.kiwix.org/zim). About 100,000 pages
+index in two minutes. To remove one, close the window and delete both files.
+
 ## On a day with no internet
 
 **The quick way** is the chat window. It needs no connection.
@@ -298,6 +337,7 @@ three times:
 | Building and changing sites in the 35 projects that have their parts installed | Deploying to Vercel, pushing to GitHub |
 | The writing checker, the auditor and the width check | Looking at a live site, research on a prospect |
 | Reviewing screenshots of a local build | Payments, Stripe, domains, DNS |
+| Questions on anything, from the books on the shelf | Adding a book |
 | The menu prices and client files on disk | Installing anything new |
 
 ## Things you were not thinking of

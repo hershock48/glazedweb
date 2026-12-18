@@ -31,6 +31,8 @@
  *       answers under the same rules and checks as `run`. This is the one Kevin uses
  *   node glaze/scripts/local.mjs shortcut
  *       put the chat window on the desktop as an icon
+ *   node glaze/scripts/local.mjs books [add <folder/name>]
+ *       the offline reference books behind "Ask anything" (local-books.mjs)
  *   node glaze/scripts/local.mjs cards
  *       list the task cards, the model each one uses, and its size
  *   node glaze/scripts/local.mjs run <card> --task "what to write" [options]
@@ -1406,9 +1408,9 @@ export {
 const cmd = process.argv[1] && same(process.argv[1], fileURLToPath(import.meta.url)) ? argv[0] : null;
 if (cmd !== null) try {
   if (cmd === "cards") cmdCards();
-  else if (cmd === "chat" || cmd === "shortcut") {
-    // Its own process: that file imports this one, and waiting for it here would lock both.
-    process.exitCode = spawnSync(process.execPath, [path.join(HERE, "local-chat.mjs"), ...argv.slice(cmd === "chat" ? 1 : 0)], { stdio: "inherit" }).status ?? 1;
+  else if (["chat", "shortcut", "books"].includes(cmd)) {
+    // Its own process: those files import this one, and waiting for them here would lock both.
+    process.exitCode = spawnSync(process.execPath, [path.join(HERE, cmd === "books" ? "local-books.mjs" : "local-chat.mjs"), ...argv.slice(cmd === "shortcut" ? 0 : 1)], { stdio: "inherit" }).status ?? 1;
   }
   // What the chat window runs on its own when it opens: merged rules only, no output.
   else if (cmd === "refresh") tryUpdate({ quiet: true });

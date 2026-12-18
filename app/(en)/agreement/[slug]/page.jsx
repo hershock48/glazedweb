@@ -198,7 +198,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
                   {!buildPaid && build.mode === "test" ? <span className="agr-mode">test mode</span> : null}
                 </b>
                 {noBuild ? (
-                  <span>None on this order. The site is yours: code, content, and accounts.</span>
+                  <span>{order.noBuildLine ?? "None on this order. The site is yours: code, content, and accounts."}</span>
                 ) : buildPaid ? (
                   <span>
                     Paid in full{paidHow(build.how) ? howWhen : ""}. The site is yours: code, content, and accounts.
@@ -345,14 +345,17 @@ export default async function CustomOrderPage({ params, searchParams }) {
                 <td>Monthly service fee</td>
                 <td>
                   {money(order.monthly)} a month,{" "}
-                  {order.live
+                  {/* monthlyWhen: a client's own sentence for when the monthly starts (the diocese: per parish, as each goes live). termNote below replaces the month-to-month sentence where an Exhibit A part sets a first term (the diocese's part 3). Every other row keeps the defaults. */}
+                  {order.monthlyWhen
+                    ? order.monthlyWhen
+                    : order.live
                     ? order.monthlyFromLaunch
                       ? "from the day the site went live, started above."
                       : "starting the day you start it above."
                     : order.monthlyFromLaunch
                       ? "starting the day the site is live on your domain; we send you the link then."
                       : "starting once the build fee is paid in full and the site is live on your domain; we send you the link then."}{" "}
-                  {order.monthlyCovers} Month to month; thirty days&rsquo; notice ends it, and the site stays yours.
+                  {order.monthlyCovers} {order.termNote || "Month to month; thirty days’ notice ends it, and the site stays yours."}
                   {firstExtras
                     ? ` The first payment also carries ${firstExtras}, so the first payment is ${money(firstTotal)} and every payment after it is ${money(order.monthly)}.`
                     : ""}

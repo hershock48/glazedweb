@@ -15,8 +15,10 @@ Launch, which opens their build page and the agreement.
 ## The shape, in this order
 
 1. **Headline.** One plain sentence about the problem the owner can check on
-   their own phone. Example: "Tap Website on your Google listing and nothing
-   opens."
+   their own phone. It must be one of the findings in FACTS. If FACTS give no
+   finding, write [PLACEHOLDER: the main problem we found]. The shape, from
+   another business's letter and never to be reused: "Tap Website on your
+   Google listing and nothing opens."
 2. **Lead paragraph.** Start with something true and good about the business
    (a rating with its count, an award with its name). Then say when and how
    we looked them up, what we found, and that we built the site first. End

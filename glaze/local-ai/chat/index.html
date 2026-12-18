@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glazed Web</title>
+<link rel="icon" href="/icon.ico">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><img src="/icon.svg" alt="" width="30" height="30"><span>Glazed Web</span></div>
+  <button id="new" class="wide">New chat</button>
+  <input id="find" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+  <nav id="chats" aria-label="Chats"></nav>
+  <div class="foot">
+    <button id="rules-open" class="plain">Rules you taught it</button>
+    <p id="asof"></p>
+  </div>
+</aside>
+<main>
+  <header id="top">
+    <button id="menu" class="plain">Chats</button>
+    <h1 id="title"></h1>
+    <button id="rename" class="plain" hidden>Rename</button>
+  </header>
+  <div id="thread"><div id="list"></div></div>
+  <p id="say" class="unseen" role="status"></p>
+  <form id="form">
+    <div id="attached"></div>
+    <div class="row">
+      <button type="button" id="attach" class="plain" title="Attach a text file or a picture">Attach</button>
+      <textarea id="text" rows="1" placeholder="What do you need?" aria-label="Message"></textarea>
+      <button id="go" type="submit">Send</button>
+    </div>
+    <input id="file" type="file" multiple hidden accept=".txt,.md,.csv,.json,.html,.css,.js,.jsx,.ts,.tsx,.mjs,image/png,image/jpeg,image/webp">
+  </form>
+</main>
+<dialog id="box" aria-labelledby="box-title"><form method="dialog"><h2 id="box-title"></h2><div id="box-body"></div></form></dialog>
+<div id="toast" role="status"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

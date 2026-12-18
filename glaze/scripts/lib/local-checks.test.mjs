@@ -126,7 +126,7 @@ test("the score falls for invention, for missing substance, for tells and for th
 });
 
 test("a name with a digit is one name, and a count the approved piece uses too costs nothing", () => {
-  assert.deepEqual(checkFacts("We found it on Healthcare6 today.", "Listed on Healthcare6.", "").read, []);
+  assert.deepEqual(checkFacts("We found it on Healthcare6 last.", "Listed on Healthcare6.", "").read, []);
   const base = { facts: "sbflint.com now opens a casino. soggybottombarflint.com forwards to a blog.", approved: "The two addresses the bar has used now go elsewhere: sbflint.com and soggybottombarflint.com." };
   const fair = score({ ...base, draft: "The two addresses, sbflint.com and soggybottombarflint.com, go elsewhere.\n\nMissing facts\nNone" });
   assert.equal(fair.parts.facts, 35);
@@ -143,4 +143,31 @@ test("factLines speak the writing checker's format, so the rewrite pass reads bo
 test("loose reading of the request takes lowercase months and bare day names", () => {
   const f = facts("due dec 18, closed sat and sun", { loose: true });
   assert.ok(f.has("date:12-18") && f.has("day:sat") && f.has("day:sun"));
+});
+test("today's own weekday is not a given, and neither is a day by reference", () => {
+  const req = (t) => `Today's date: 2026-12-16 (Wednesday)\n\nTASK:\n${t}`;
+  const kinds = (d, t) => checkFacts(d, req(t)).hard.map((h) => h.shown);
+  assert.deepEqual(kinds("I am stopping by Wednesday.", "text jake im stopping by tomorrow"), ["Wednesday"]);
+  assert.deepEqual(kinds("I am stopping by tomorrow.", "text jake im stopping by tmrw"), []);
+  assert.deepEqual(kinds("Thanks for lunch yesterday.", "thank pat for lunch"), ["yesterday"]);
+  assert.deepEqual(kinds("We will send it next week.", "tell pat we will send it"), ["next week"]);
+  assert.deepEqual(kinds("We will see you Wednesday.", "tell pat wednesday works"), []);
+});
+test("a deadline has to come from the request, not from a day in the client file", () => {
+  const file = "Client file: the truck runs Friday and the owner is off Monday.";
+  const by = (d, t) => checkFacts(d, `${file}\n${t}`, "", t).hard.map((h) => h.shown);
+  assert.deepEqual(by("Could you send them by Friday?", "ask for the photos"), ["by Friday"]);
+  assert.deepEqual(by("Could you send them by Friday?", "ask for the photos, need them friday"), []);
+  assert.deepEqual(by("Could you send them by the end of the week?", "ask for the photos"), ["by the end of the week"]);
+  assert.deepEqual(by("The truck runs Friday.", "say when the truck runs"), []);
+});
+test("an unasked today is something to read", () => {
+  const r = checkFacts("Thanks for lunch today.", "Today's date: 2026-12-16 (Wednesday)\n\nTASK:\nthank pat for lunch");
+  assert.deepEqual([r.hard.length, r.read.map((x) => x.shown)], [0, ["today"]]);
+  assert.equal(checkFacts("It is live today.", "TASK:\nsay it went live today").read.length, 0);
+});
+test("a weekday that is not that date's weekday is caught, even with both halves given", () => {
+  const bad = (d) => checkFacts(d, "Today's date: 2026-12-16 (Wednesday)\nFriday. December 18, December 19, January 1").hard.map((h) => h.shown);
+  assert.deepEqual(bad("See you Friday, December 19."), ["Friday, December 19"]);
+  assert.deepEqual(bad("See you Friday, December 18. Closed Friday, January 1."), []);
 });

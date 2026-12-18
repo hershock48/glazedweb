@@ -39,7 +39,7 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
-import { appPage, leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
+import { addCards, appPage, leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -432,9 +432,12 @@ function books() {
   library?.close();
   return (library = { ...openLibrary(BOOKS), was: now });
 }
+const STEPS_COVER = "Go by the steps above. They cover this.";
 // Words that make it a piece of work, so "write a page about generator repair" is not an
 // emergency. Anything else that matches a card goes to the card, whichever button he used.
-const STUDIO = /\b(?:write|draft|rewrite|email|letter|proposal|website|web ?site|homepage|web ?page|copy|headline|post|client|invoice|quote|shorter|longer)\b/i;
+// A loose word is not enough: "my client collapsed" and "how much longer until the
+// ambulance" are no writing job.
+const STUDIO = /\b(?:write|draft|rewrite|proposal|headline|invoice|web ?site|home ?page|web ?page)\b|\b(?:an?|the|this|that|my|our|his|her|their|short|reply) (?:email|letter|quote|copy)\b|\b(?:email|letter|page|copy|post|quote) (?:to|for|about)\b|\b(?:blog|facebook|instagram|social) post|\b(?:make|section|paragraph|sentence|version)\b.{0,40}\b(?:shorter|longer)\b/i;
 const sheet = () => readSheet(read(path.join(PAGE, "emergencies.md")));
 // A question that follows an emergency is still about it, so the model sees the steps.
 const stepsSeen = (first) => (first.length ? `STEPS ALREADY SHOWN:\n${first.map((f) => `${f.title}\n${f.text}`).join("\n\n")}\n\n` : "");
@@ -449,17 +452,11 @@ async function lookUp(c, last, { put, signal }) {
   const SHEET = sheet();
   const settled = [], first = [];
   const showSteps = (some) => {
-    let more = false;
-    for (const s of some) {
-      if (first.some((f) => f.title === s.title || SHEET.find((x) => x.title === f.title).instead === s.title)) continue;
-      // The Poison card says to give water. For a swallowed battery that is wrong.
-      const at = s.instead ? first.findIndex((f) => f.title === s.instead) : -1;
-      if (at < 0 && first.length > 1) continue;
-      first.splice(at < 0 ? first.length : at, 1, { title: s.title, text: s.text, source: s.source });
-      settled.splice(at < 0 ? settled.length : at, 1, s.settled);
-      more = true;
-    }
-    if (more) put({ first });
+    const had = first.map((f) => f.title).join();
+    const now = addCards(SHEET.filter((s) => first.some((f) => f.title === s.title)).sort((a, b) => first.findIndex((f) => f.title === a.title) - first.findIndex((f) => f.title === b.title)), some);
+    first.splice(0, first.length, ...now.map(({ title, text, source }) => ({ title, text, source })));
+    settled.splice(0, settled.length, ...now.map((s) => s.settled));
+    if (first.map((f) => f.title).join() !== had) put({ first });
   };
   // "Just curious" quiets the word patterns. The model still looks for a real danger.
   if (!/^\W*just curious\b/i.test(last.text)) showSteps(SHEET.filter((s) => s.when.test(last.text)));
@@ -489,9 +486,15 @@ async function lookUp(c, last, { put, signal }) {
     put({ status: lib.books.length ? "Looking in the books" : "Thinking" });
     // The second net. The patterns in the sheet missed "touched a wire and hes on the
     // ground", and the model's own advice was to push him off it with a stick.
-    const s = await quick(read(path.join(PAGE, "look.md")).trim().replace("{{cards}}", () => SHEET.map((x) => `- ${x.title}: ${x.about}`).join("\n")), withPictures(`${stepsSeen(before)}${question}`), obj({ searches: list({ type: "string" }, 4), danger: { type: "string", maxLength: 120 }, cards: list({ type: "string", enum: SHEET.map((x) => x.title) }, 2) }));
+    const s = await quick(read(path.join(PAGE, "look.md")).trim().replace("{{cards}}", () => SHEET.map((x) => `- ${x.title}: ${x.about}`).join("\n")), withPictures(`${stepsSeen(before)}${question}`), obj({ searches: list({ type: "string" }, 4), danger: { type: "string", maxLength: 120 }, cards: list({ type: "string", enum: SHEET.map((x) => x.title) }, 2), ...(before.length ? { still: { type: "boolean" } } : {}) }));
     // It once named the danger, "severe hypothermia", and picked no card for it.
-    if (s && !/^none\b/i.test(s.danger)) showSteps([...SHEET.filter((x) => s.cards.includes(x.title)), ...SHEET.filter((x) => x.when.test(s.danger))]);
+    if (s && !/^none\b/i.test(s.danger)) {
+      const more = [...SHEET.filter((x) => s.cards.includes(x.title)), ...SHEET.filter((x) => x.when.test(s.danger))];
+      // Someone choking and awake must not get CPR. The choking cards say when to start it,
+      // so the AI does not add the other card to them. His own words still can.
+      const chokes = [...first, ...more].some((x) => /^Choking/.test(x.title));
+      showSteps(more.filter((x) => !(chokes && /not breathing$/i.test(x.title))));
+    }
     if (lib.books.length) {
       const hits = lib.search([...(s?.searches || []), ...(s ? [] : asked)].slice(0, 4), 16);
       if (hits.length) {
@@ -505,13 +508,16 @@ async function lookUp(c, last, { put, signal }) {
     }
     // The cards from earlier in this chat bind a follow-up too. "Where do I put it?" has
     // no word in it that a pattern could catch.
-    const earlier = SHEET.filter((x) => before.some((f) => f.title === x.title) && !first.some((f) => f.title === x.title));
+    // Once he has moved on, they let go: a burn card was taking every line with oil or
+    // cream in it out of a recipe.
+    const after = s?.still === false ? [] : before;
+    const earlier = SHEET.filter((x) => after.some((f) => f.title === x.title) && !first.some((f) => f.title === x.title));
     const bound = [...settled, ...earlier.map((x) => x.settled)];
     const RESERVE = 1300;
     const system = `${read(path.join(PAGE, "ask.md")).trim()}\n\n${todayLine()}`;
     let room = QWEN.ctx - RESERVE - tokens(system) - tokens(question) - picTokens - 350;
     if (room < 0) throw new Stop("That is more than it can hold at once. Ask about a shorter piece of it.");
-    const shown = stepsSeen(first.length ? first : before);
+    const shown = stepsSeen(first.length ? first : after);
     room -= tokens(shown);
     const used = [];
     for (const p of pages) if (tokens(p.body) + 40 < room) {
@@ -544,7 +550,10 @@ async function lookUp(c, last, { put, signal }) {
     // never there is taken out.
     // It spoke on something an earlier card settles: the card goes back on screen.
     showSteps(earlier.filter((x) => leaveSettled(r.text, [x.settled]) !== leaveSettled(r.text, [/(?!)/])));
-    let text = leaveSettled(r.text, bound).replace(/\[(?:from )?memory\]/gi, "(from memory)").replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : "")) || "Go by the steps above. They cover this.";
+    let text = leaveSettled(r.text, bound).replace(/\[(?:from )?memory\]/gi, "(from memory)").replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : ""));
+    // Every line of it was on something the steps settle.
+    const bare = !text.replace(/The books here do not cover this, so this is from memory[.:]?/g, "").trim();
+    if (bare) text = STEPS_COVER;
     if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");
@@ -557,7 +566,7 @@ async function lookUp(c, last, { put, signal }) {
       sources: cited.map((n) => ({ n, book: used[n - 1].bookTitle, title: used[n - 1].title, head: used[n - 1].head, page: used[n - 1].page, link: pageLink(used[n - 1]) })),
       // It read pages on a kitchen GFCI tripping in the rain, judged them to be about outdoor
       // ones, and answered from memory. He can still open them and judge for himself.
-      near: cited.length ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p) })),
+      near: cited.length || bare ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p) })),
       noBooks: !lib.books.length,
       memory: fc.hard.map((h) => h.shown),
       // Told never to give a dose without a page, it gave one for amoxicillin anyway.

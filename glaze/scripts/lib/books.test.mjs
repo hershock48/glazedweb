@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { appPage, cut, indexBook, indexed, leaveSettled, openLibrary, passagesOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { addCards, appPage, cut, indexBook, indexed, leaveSettled, openLibrary, passagesOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
 import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
@@ -105,18 +105,35 @@ test("a book with no words in it still goes on the shelf", () => {
 });
 
 test("every card is whole", () => {
-  assert.equal(sheet.length, 10);
+  assert.equal(sheet.length, 12);
   for (const s of sheet) assert.ok(!s.instead || sheet.some((x) => x.title === s.instead), `${s.title} replaces a card that is not there`);
   assert.deepEqual(readSheet(sheetText.replace(/\r?\n/g, "\r\n")).map((s) => s.text), sheet.map((s) => s.text));
   for (const s of sheet) {
     assert.ok(s.about && s.source && /\n1\. |^1\. /.test(s.text), s.title);
+    assert.ok(!/^(?:who|when|about|instead):/m.test(s.text), `${s.title} shows its settings`);
     for (const r of [s.when, s.settled]) assert.ok(r.source !== "(?:)" && !r.test(""), `${s.title} matches everything`);
   }
 });
 
 test("the right card comes up", () => {
-  for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"], ["my kid swallowed a button battery", "Swallowed battery"], ["i think my toddler ate one of the little batteries", "Swallowed battery"], ["the chainsaw hit his leg", "Heavy bleeding"], ["took double his heart pills by accident", "Poison"], ["i gave her the wrong medicine", "Poison"]]) assert.ok(cards(q).includes(want), q);
-  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash", "how do i bleed the brakes", "bleeding a radiator", "how do i bleed air out of the lines", "how do i sharpen a chainsaw by hand", "corrosion ate the battery terminal", "i took the wrong exit", "my drill battery wont hold a charge"]) assert.deepEqual(cards(q), [], q);
+  for (const [q, want] of [["he cut his forearm deep with a saw, its bleeding a lot", "Heavy bleeding"], ["my neighbor touched a wire and hes on the ground", "Electric shock and downed lines"], ["grandpas lips are blue", "Not breathing"], ["severe hypothermia progression", "Too cold"], ["how do i hook up a generator", "Generators and carbon monoxide"], ["how do i make creek water safe to drink", "Making water safe"], ["how do i treat a burn", "Burns"], ["she is choking", "Choking"], ["my kid swallowed drain cleaner", "Poison"], ["my kid swallowed a button battery", "Swallowed battery"], ["i think my toddler ate one of the little batteries", "Swallowed battery"], ["the chainsaw hit his leg", "Heavy bleeding"], ["remote is missing its little battery and shes drooling", "Swallowed battery"], ["he was working on the panel and it threw him across the garage", "Electric shock and downed lines"], ["taps are out, we have a rain barrel", "Making water safe"], ["took double his heart pills by accident", "Poison"], ["i gave her the wrong medicine", "Poison"]]) assert.ok(cards(q).includes(want), q);
+  for (const q of ["how do i change a tire", "whats a good chili recipe", "how do i smoke a brisket on a charcoal grill", "an outlet in my kitchen stopped working", "poison ivy rash", "how do i bleed the brakes", "bleeding a radiator", "how do i bleed air out of the lines", "how do i sharpen a chainsaw by hand", "corrosion ate the battery terminal", "i took the wrong exit", "the breaker threw a code", "the taps are out of stock at lowes", "when can babies eat carrots", "my drill battery wont hold a charge"]) assert.deepEqual(cards(q), [], q);
+});
+
+test("a baby gets the baby's steps, never the grown-up's", () => {
+  const up = (q, more = []) => addCards(addCards([], sheet.filter((s) => s.when.test(q))), more.map((t) => sheet.find((s) => s.title === t))).map((s) => s.title);
+  assert.deepEqual(up("my baby is choking"), ["Choking baby"]);
+  assert.deepEqual(up("choking, shes 8 months old"), ["Choking baby"]);
+  assert.deepEqual(up("the baby went limp"), ["Baby not breathing"]);
+  assert.deepEqual(up("baby choked and now shes not breathing"), ["Baby not breathing", "Choking baby"]);
+  assert.deepEqual(up("my 4 year old is choking"), ["Choking"]);
+  assert.deepEqual(up("he is choking on a baby carrot"), ["Choking"]);
+  assert.deepEqual(up("my 18 month old is choking"), ["Choking"]);
+  // The AI adding the grown-up card does not bring it back, and its baby card takes over.
+  assert.deepEqual(up("my baby is choking", ["Choking"]), ["Choking baby"]);
+  assert.deepEqual(up("she is choking", ["Choking baby"]), ["Choking baby"]);
+  assert.deepEqual(up("my kid swallowed a button battery", ["Poison"]), ["Swallowed battery"]);
+  for (const t of ["Choking", "Not breathing"]) assert.match(sheet.find((s) => s.title === t).text, /Baby under 1 year old/);
 });
 
 test("the AI does not get to speak on what a card settles", () => {

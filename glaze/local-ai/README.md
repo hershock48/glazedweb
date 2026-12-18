@@ -95,8 +95,8 @@ is not about websites. **Ask anything** is the second button in the chat window.
 Type the question, or attach a picture of the thing. House rules, clients and
 drafts stay out of it.
 
-1. **Emergencies come first, and no model writes them.** Ten cards (bleeding,
-   not breathing, choking, a swallowed battery, poison, generators and carbon
+1. **Emergencies come first, and no model writes them.** Twelve cards (bleeding,
+   not breathing, choking, both of those for a baby, a swallowed battery, poison, generators and carbon
    monoxide, electric shock, burns, cold, water) hold fixed steps from official sources, in
    `chat/emergencies.md`. When a question matches one it is on screen at once,
    before the model wakes up. The model is the second net: it reads the question
@@ -119,7 +119,7 @@ battery runs them. Keep the Kiwix and Organic Maps apps on a phone as the spare.
 How it measured on 2026-12-16: 22 emergencies in wording it had never been tuned
 on, 19 got the right card, and the AI put up no card on 12 ordinary questions (the
 word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the shelf,
-it was 51 of 52 emergencies. The miss: "taps are out, we have a rain barrel".
+it was 55 of 58 emergencies, and the three it missed have their own patterns now.
 
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
 library, with its word index beside it. `glazed books` lists them,

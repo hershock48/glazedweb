@@ -3,9 +3,11 @@
 describes. No model writes or changes these. "settled" is
 what the AI may not speak on once the steps are up: any line of its answer that matches
 is taken out. "instead" names a
-card this one replaces, because its steps would be wrong here. Every step and
+card this one replaces, because its steps would be wrong here. A card with "who" comes
+up on the words of the card it replaces, when the message also names that person. Every step and
 number came from the source named under it, gathered 2026-12-16. Carbon monoxide,
-poison and the swallowed battery (2026-12-18) were read on the official page itself. The rest came through search results
+poison, the swallowed battery and the two baby cards (2026-12-18) were read on the
+official page itself. The rest came through search results
 quoting the pages named, because those sites refuse automated reading: check them by
 hand before relying on a change. Keep each one short enough to read while scared. -->
 
@@ -30,22 +32,50 @@ settled: compress|push(?:es|ing)? (?:hard|down|on)|rescue breath|\binch|per minu
 3. Push hard and fast: at least 2 inches deep, 100 to 120 pushes a minute. Let the chest come all the way up each time.
 4. If you know how to give breaths, give 2 after every 30 pushes. If not, just keep pushing.
 5. Use the AED as soon as it arrives, then go straight back to pushing. Trade off when you tire.
-Source: American Red Cross, American Heart Association (2025)
+Baby under 1 year old: two thumbs on the breastbone just below the nipples, about 1 1/2 inches deep, same speed. Cover the mouth and nose for breaths.
+Source: American Red Cross, American Heart Association (2025), MedlinePlus
+
+## Baby not breathing
+about: a baby under one year old is not breathing, is limp, blue or will not wake
+who: \bbaby\b(?! (?:carrots?|corn|potato|spinach|back|monitor|powder))|\bbabies\b|\binfant|\bnewborn|\b(?:[1-9]|1[01])[ -]?mo(?:nth)?s?[ -]?old|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|few)[ -]months?[ -]old|\bweeks?[ -]old
+instead: Not breathing
+settled: compress|push(?:es|ing)? (?:hard|down|on)|rescue breath|\binch|per minute|\bpulse|two fingers|\bbreaths\b
+1. Shout for someone to call 911. Alone with no one to hear you? Do 2 minutes of CPR first, then call.
+2. Lay the baby face up on something firm and flat. Wrap your hands around the body with both thumbs side by side on the breastbone, just below the nipples. Or use the heel of one hand.
+3. Push down about 1 1/2 inches, 30 times, at a speed of 100 to 120 a minute.
+4. Tilt the head, lift the chin, cover the mouth and nose with your mouth, and give 2 breaths of about a second each.
+5. Keep going, 30 and 2, until the baby breathes or help comes.
+6. If the baby was choking, look in the mouth before the breaths. Take it out only if you can see it.
+Source: MedlinePlus, CPR for an infant (reviewed February 2026)
 
 ## Choking
 about: something is stuck in someone's throat
 when: chok(?:e|ed|ing)\b|something stuck in (?:his|her|my|their) throat|can.?t breathe.*(?:food|eating)|\blodged\b|got (?:a |an )?\w+ caught in (?:his|her|my|their) (?:throat|windpipe)
-settled: thrust|back blow|heimlich|finger sweep|reach in
+settled: thrust|back blow|heimlich|finger sweep|reach in|\bcpr\b|\bfist\b|belly button
 For an adult or a child over one who cannot cough, speak or breathe:
 1. Stand to the side and just behind. Bend them forward. Give 5 firm blows between the shoulder blades with the heel of your hand.
 2. Still stuck? Give 5 quick thrusts, in and up, just above the belly button. If they are pregnant or too large to reach around, push on the chest instead.
 3. Keep going, 5 and 5, until it comes out.
 4. If they go limp, lay them down, call 911 and start CPR.
-Source: American Heart Association, Mayo Clinic
+Baby under 1 year old: not the belly. Face down along your forearm, head low, 5 blows between the shoulder blades. Then face up, 5 quick pushes on the breastbone just below the nipples. Repeat.
+Source: American Heart Association, Mayo Clinic, MedlinePlus
+
+## Choking baby
+about: something is stuck in the throat of a baby under one year old
+who: \bbaby\b(?! (?:carrots?|corn|potato|spinach|back|monitor|powder))|\bbabies\b|\binfant|\bnewborn|\b(?:[1-9]|1[01])[ -]?mo(?:nth)?s?[ -]?old|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|few)[ -]months?[ -]old|\bweeks?[ -]old
+instead: Choking
+settled: thrust|back blow|heimlich|finger sweep|reach in|compress|\bbelly\b|abdom|two fingers|\bcpr\b|\bbreaths\b
+If the baby is coughing hard or crying, let them, and stay close. If the baby cannot cough, cry or breathe:
+1. Lay the baby face down along your forearm or thigh, head lower than the body, with the jaw in your hand. Give 5 firm blows between the shoulder blades.
+2. Still stuck? Turn the baby face up and hold the head. Put the heel of one hand on the breastbone, just below the nipples, and give 5 quick pushes down. Never the belly.
+3. Keep going, 5 and 5, until it comes out.
+4. If the baby goes limp, shout for someone to call 911 and start CPR: two thumbs on the breastbone, 30 pushes about 1 1/2 inches deep, then 2 breaths over the mouth and nose. Alone, do 2 minutes before you call.
+5. Never feel around in the mouth. Take it out only if you can see it.
+Source: MedlinePlus, choking and CPR for an infant (reviewed February 2026)
 
 ## Swallowed battery
 about: a button, coin or other battery was swallowed or may have been
-when: (?:swallow\w*|\bate|\beaten|\bchok\w*(?: on)?) (?:\w+ ){0,4}batter(?:y|ies)\b(?! (?:terminal|cable|tray|post|box|holder|acid))|\bbatter(?:y|ies)\b.{0,40}(?:swallow|in (?:his|her|their|my) (?:throat|stomach|belly))
+when: (?:swallow\w*|\bate|\beaten|\bchok\w*(?: on)?) (?:\w+ ){0,4}batter(?:y|ies)\b(?! (?:terminal|cable|tray|post|box|holder|acid))|\bbatter(?:y|ies)\b.{0,40}(?:swallow|in (?:his|her|their|my) (?:throat|stomach|belly)|.{0,20}\b(?:drool|gagg|won.?t eat))
 settled: honey|sucralfate|teaspoon|\bml\b|vomit|throw(?:ing)? up|\bwater\b|\bmilk\b|\beat\b|\bfood\b|\bdrink
 instead: Poison
 1. Go to the emergency room now, even if they look and feel fine. A stuck battery can burn through the throat in 2 hours. They need an X-ray right away. Call 911 if they have trouble breathing or collapse.
@@ -79,7 +109,7 @@ Source: CDC, Ready.gov, CPSC
 
 ## Electric shock and downed lines
 about: someone touched a live wire or took a shock, or a power line is down
-when: electrocut|electric(?:al)? shock|(?:got|get|getting|been|was) shocked|(?:touch|grab|hit|holding)\w* (?:\w+ ){0,3}(?:wires?|power ?lines?|outlet)\b|shocked (?:him|her|me|them)|down(?:ed)? (?:power ?)?lines?\b|power ?lines? (?:is |are )?(?:down|on)|live wire|\bzapped\b
+when: electrocut|electric(?:al)? shock|(?:got|get|getting|been|was) shocked|(?:touch|grab|hit|holding)\w* (?:\w+ ){0,3}(?:wires?|power ?lines?|outlet)\b|shocked (?:him|her|me|them)|down(?:ed)? (?:power ?)?lines?\b|power ?lines? (?:is |are )?(?:down|on)|live wire|\bzapped\b|(?:panel|outlet|wire|breaker|plug|line)\b.{0,40}\bthrew (?:him|her|me|them)\b
 settled: \bfeet\b|yards|wooden|broom|stick\b|rubber|touch (?:him|her|them|the (?:person|line|wire))
 1. Do not touch them while they may still be touching the power. You would be next.
 2. Shut the power off first, at the breaker or the fuse box.
@@ -91,7 +121,7 @@ Source: Cleveland Clinic, American Red Cross, utility guidance
 ## Burns
 about: heat, fire, steam or hot liquid burned someone's skin. A cut is never this
 when: \bburn(?:ed|t|s)? (?:on |my |his |her |their |the )*(?:hand|arm|leg|face|finger|foot|skin|back|chest)|(?:hand|arm|leg|face|finger|foot|skin).{0,15}\bburn|\bscald|(?:first|second|third).degree burn|treat (?:a |the )?burn|grease burn|(?:spilled|splashed|poured) (?:boiling|hot|scalding)|grabbed (?:the |a )?hot
-settled: \bice\b|butter|minutes|blister|toothpaste|\boil\b|ointment|cream
+settled: \bice\b|butter|toothpaste|\boil\b|ointment|cream|\b(?:cool|rinse|running|under)\b.{0,60}\bminutes?\b|\bminutes?\b.{0,60}\b(?:cool|rinse|running|under)\b
 1. Cool it under cool running water for at least 10 minutes, 20 if you can. Not ice.
 2. No butter, oil or cream.
 3. Cover it loosely with a clean, dry cloth that will not stick.
@@ -101,7 +131,7 @@ Source: American Red Cross advisory on cooling burns, WebMD
 ## Too cold
 about: someone is dangerously cold, was in icy water, or has white, hard or numb fingers, toes, ears or nose from the cold. A cold house is not this
 when: hypotherm|frostbit|(?:can.?t|won.?t) stop shivering|fell (?:in|through).{0,20}(?:ice|lake|river|creek)|freezing to death|(?:toes?|fingers?|ears?|nose).{0,20}(?:white|hard|numb|waxy).{0,40}(?:cold|outside|snow|ice)
-settled: \brub|hot (?:bath|shower|water)|alcohol|arms and legs|limbs
+settled: \brub|hot (?:bath|shower|water)|alcohol|arms and legs|(?:warm|heat|massage)\w*.{0,20}limbs
 A body temperature under 95 degrees is an emergency. Call 911 if you can.
 1. Get them somewhere warm and take off wet clothes.
 2. Warm the middle first: chest, neck, head and groin. Use an electric blanket, or skin to skin under dry blankets. Not the arms and legs. No rubbing, no hot bath.
@@ -111,8 +141,8 @@ Source: CDC
 
 ## Making water safe
 about: anyone means to drink or cook with water that may not be clean: a river, rain, a flooded well
-when: (?:safe|clean|purif|treat|disinfect|boil|filter).{0,40}\bwater\b|\bwater\b.{0,40}(?:safe|purif|disinfect|boil|drinkable|to drink)|drink.{0,20}(?:creek|river|lake|pond|rain|well|pool|snow)|well.{0,40}(?:flood|bad|contaminat)|flood.{0,40}\bwell\b
-settled: drops|bleach|iodine|\bboil|minute|feet
+when: (?:safe|clean|purif|treat|disinfect|boil|filter).{0,40}\bwater\b|\bwater\b.{0,40}(?:safe|purif|disinfect|boil|drinkable|to drink)|drink.{0,20}(?:creek|river|lake|pond|rain|well|pool|snow)|well.{0,40}(?:flood|bad|contaminat)|flood.{0,40}\bwell\b|(?:taps?|faucets?|water) (?:is|are|went) (?:out|off|dry)\b.{0,60}\b(?:barrel|creek|river|lake|pond|well|pool|rain)
+settled: \bdrops?\b|bleach|iodine|\bboil|\bfeet\b|\bwait\b.{0,30}\bminute
 1. Cloudy? Let it settle, then pour it through a clean cloth or coffee filter first.
 2. Best: bring it to a full rolling boil for 1 minute. Above 6,500 feet, 3 minutes. Let it cool.
 3. Cannot boil: plain, unscented household bleach (5 to 9 percent on the label). 8 drops in a gallon of clear water, 16 drops if it is cloudy. Stir, and wait at least 30 minutes.

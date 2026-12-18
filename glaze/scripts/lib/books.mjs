@@ -272,11 +272,28 @@ export function openLibrary(dir) {
 
 /** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, instead, text, source }]. */
 export function readSheet(md) {
-  return md.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").split(/\n## /).slice(1).map((s) => {
+  const sheet = md.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").split(/\n## /).slice(1).map((s) => {
     const [title, ...rest] = s.trim().split("\n");
     const line = (k) => rest.find((l) => l.startsWith(k))?.slice(k.length).trim() || "";
-    return { title: title.trim(), about: line("about:"), when: new RegExp(line("when:"), "i"), settled: new RegExp(line("settled:"), "i"), instead: line("instead:"), text: rest.filter((l) => !/^(?:about|when|settled|instead|Source):/.test(l)).join("\n").trim(), source: line("Source:") };
+    return { title: title.trim(), about: line("about:"), who: line("who:"), when: new RegExp(line("when:"), "i"), settled: new RegExp(line("settled:"), "i"), instead: line("instead:"), text: rest.filter((l) => !/^(?:about|who|when|settled|instead|Source):/.test(l)).join("\n").trim(), source: line("Source:") };
   });
+  // A baby card comes up on its grown-up card's words, when the message names a baby.
+  for (const s of sheet) if (s.who) s.when = new RegExp(`^(?=[\\s\\S]*(?:${s.who}))[\\s\\S]*(?:${sheet.find((x) => x.title === s.instead).when.source})`, "i");
+  return sheet;
+}
+
+/** The cards on screen once `more` have come up too: two at most. A card that replaces
+ *  another takes its place, and the replaced one stays gone. The grown-up steps for a
+ *  choking baby, or water for a swallowed battery, would do harm. */
+export function addCards(shown, more) {
+  const out = [...shown];
+  for (const s of more) {
+    if (out.some((x) => x.title === s.title || x.instead === s.title)) continue;
+    const at = s.instead ? out.findIndex((x) => x.title === s.instead) : -1;
+    if (at >= 0) out[at] = s;
+    else if (out.length < 2) out.push(s);
+  }
+  return out;
 }
 
 /** Take out every line of the model's answer that speaks on what the sheet has settled.

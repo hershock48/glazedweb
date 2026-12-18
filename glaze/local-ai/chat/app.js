@@ -203,7 +203,7 @@ function drawMessage(m, i, last) {
     return el("div", { className: "talk" }, ...steps(m.first), rich(m.text),
       m.sources.length && el("div", { className: "pages" }, el("p", { textContent: "Open the page:" }),
         ...m.sources.map((s) => el("a", { href: s.link, target: "_blank", rel: "noreferrer", textContent: `[${s.n}] ${where(s)}` }, el("small", { textContent: s.book })))),
-      !m.sources.length && m.text !== "Stopped." && heads(m.noBooks ? "This is from its memory. There are no books on this computer yet." : "This is from its memory, not from a book here. Check it before you count on it."),
+      !m.sources.length && m.text !== "Stopped." && !m.text.startsWith("Go by the steps above") && heads(m.noBooks ? "This is from its memory. There are no books on this computer yet." : "This is from its memory, not from a book here. Check it before you count on it."),
       !m.sources.length && m.near?.length && el("div", { className: "pages" }, el("p", { textContent: "The books have these close pages. Open one to check:" }),
         ...m.near.map((s) => el("a", { href: s.link, target: "_blank", rel: "noreferrer", textContent: where(s) }, el("small", { textContent: s.book })))),
       m.memory?.length && m.sources.length && heads(`These numbers are not on the pages it read: ${[...new Set(m.memory)].join(", ")}. Check them.`),

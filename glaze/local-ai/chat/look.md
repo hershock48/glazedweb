@@ -16,5 +16,9 @@ most. An empty list when the danger is none or no card fits.
 
 If his question follows from the conversation, search for what it is really about.
 
+When STEPS ALREADY SHOWN come first, "still" is true if his question has anything to do
+with those steps, that person or that injury, even how they are doing now. It is false
+only when he has plainly moved on to something else.
+
 THE CARDS:
 {{cards}}

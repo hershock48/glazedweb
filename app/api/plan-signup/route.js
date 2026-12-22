@@ -11,6 +11,24 @@ export const runtime = "nodejs";
 const FROM = process.env.ORDER_FROM_EMAIL || "orders@glazedweb.com";
 const PAGE = "https://www.bible900.com/30-days";
 
+// A cap on what this route will send, because every accepted post is an email
+// and the Resend allowance is shared with the order and call forms. The page
+// gets a few sign-ups a week, so 20 an hour is far above real use and far
+// below a flood. Requests arrive through bible900's forwarder, which hides the
+// visitor's address, so the cap is on the route as a whole and not per person.
+// It lives in memory, so each running copy of the route counts on its own:
+// this slows a flood down, it does not make one impossible.
+const HOUR = 60 * 60 * 1000;
+const MAX_PER_HOUR = 20;
+const sent = []; // send times, oldest first
+const seen = new Map(); // address -> when it last signed up
+
+function overTheCap(now) {
+  while (sent.length && now - sent[0] > HOUR) sent.shift();
+  for (const [address, at] of seen) if (now - at > HOUR) seen.delete(address);
+  return sent.length >= MAX_PER_HOUR;
+}
+
 function esc(s) {
   return String(s ?? "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
 }
@@ -66,9 +84,21 @@ export async function POST(req) {
   const days = [30, 60, 90].includes(Number(data.days)) ? Number(data.days) : 30;
   const speed = Math.min(900, Math.max(300, Number(data.speed) || 900));
 
+  // The same address again within the hour is already in the inbox. Say so
+  // without sending a second email.
+  const now = Date.now();
+  const busy = overTheCap(now);
+  if (seen.has(email.toLowerCase())) return reply(200, { ok: true });
+  // The page turns any refusal into a prefilled email, so nobody is lost.
+  if (busy) return reply(429, { ok: false, reason: "busy" });
+
+  // Counted before the send, so a burst that arrives all at once is held to
+  // the cap too.
+  sent.push(now);
   if (!(await deliver({ email, days, speed }))) {
     return reply(502, { ok: false, reason: "send_failed" });
   }
+  seen.set(email.toLowerCase(), now);
   record(EVENTS.PLAN_SIGNUP, { days, speed });
   return reply(200, { ok: true });
 }

@@ -45,6 +45,12 @@ to call Jason (three packages planned, none listed). Tours are scheduled by call
 white chairs came off the lawn picture because the venue's chairs are brown. Katy said more notes
 would follow.
 
+**The Linden's website is on hold (Kevin, 2026-12-22).** Katy has decided not to pursue it for
+now. The Gathering's pages no longer link to the lounge's site; they still name the lounge and
+print its hours, and the mocktail bar is still an extra. The agreement no longer promises a link
+to The Linden's site, and the launch page no longer links The Linden's build page. The `linden`
+row and its pages are untouched.
+
 ## What we found
 
 - **The venue's old web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the

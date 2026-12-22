@@ -37,6 +37,14 @@ outside, tables extra. The flower bar and The Linden are paid extras. Jason call
 setting new rates. The Linden's hours change in January. The venue's site is now seven pages, with a
 calendar of events.
 
+**Jason's notes, 2026-12-22 (forwarded by Katy), overrule Katy's where they differ.** No rates on
+the site and no word that rates are coming: people call Jason or send the date form. Extras now
+include tables and chairs on the patio or grounds, a ceremony setup on the grounds with chairs, and
+table linens; the kitchen is not an add-on. "Bridal & baby showers", and a Packages line that says
+to call Jason (three packages planned, none listed). Tours are scheduled by calling Jason. The
+white chairs came off the lawn picture because the venue's chairs are brown. Katy said more notes
+would follow.
+
 ## What we found
 
 - **The venue's old web address opens a for-sale page.** `thegatheringinmarshallmi.com`, the

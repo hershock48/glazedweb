@@ -1091,6 +1091,16 @@ is summarised in the repo README under "The call of 2026-11-22".
   model reading worksheets (which needs a paid AI service). One item was
   done: the runoff sheet photo is now the first thing on a flower room's
   entry form (RemoteGrowSolutions `acf9fdb`).
+- 2026-12-22, later: Kevin had the rest of that review built the same day,
+  unpriced, to end the back and forth (RemoteGrowSolutions `7ef9d22` to
+  `753521b`). Room pages are tabs. The entry form folds the typed runoff
+  boxes when a sheet photo can stand for them. The consultant has a review
+  queue at /admin/review with Unreviewed, Reviewed, Action assigned and
+  Resolved. A facility lists people with their own passcodes, lead or crew,
+  and keeps a history of who changed what. A facility home opens with a
+  panel of today work for the grower and outstanding issues for the
+  consultant. Not built: a model reading worksheets, which needs a paid AI
+  service Kevin has ruled out. Jake has not been quoted for any of it.
 - The consultant passcode was given to ChatGPT for that review. Kevin
   should set a new one in Vercel before a real customer is in there.
 - Still needed: his meeting link and which service, and a longer admin

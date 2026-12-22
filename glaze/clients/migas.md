@@ -1076,5 +1076,22 @@ is summarised in the repo README under "The call of 2026-11-22".
   still answers. Exhibit A still says Remote Grow Solutions once. The live
   demo's data only moves forward when the consultant presses "Rebuild the
   demo facility" on /admin.
+- 2026-12-17, later: Squarespace lifted the hold (16:08 UTC) and mi-gas.net
+  answers again. The cause was never learned. The old software address now
+  forwards to mi-gasmgmt.vercel.app, and the link has a preview picture.
+  `mgmt.mi-gas.net` is added in Vercel and still needs its CNAME at
+  Squarespace.
+- 2026-12-22: Jake ran the software through ChatGPT and sent Kevin its
+  review. Checked signed in as the consultant: every fault it named in the
+  demo came from sample data last rebuilt Nov 27. Kevin had the demo
+  rebuilt and it reads as this week, with three actions on its report. Hill
+  Family Farms is a test facility with no rooms added. The rest of the
+  review is new work, outside the $1,000 build and not priced: room tabs, a
+  shorter entry form, a consultant review step, a login per person, and a
+  model reading worksheets (which needs a paid AI service). One item was
+  done: the runoff sheet photo is now the first thing on a flower room's
+  entry form (RemoteGrowSolutions `acf9fdb`).
+- The consultant passcode was given to ChatGPT for that review. Kevin
+  should set a new one in Vercel before a real customer is in there.
 - Still needed: his meeting link and which service, and a longer admin
   PIN. `MIGAS_NOTIFY_TO` is set in Vercel.

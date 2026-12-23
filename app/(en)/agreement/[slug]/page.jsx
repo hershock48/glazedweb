@@ -140,6 +140,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
   if (sp.pay === "cancelled") payNote = "No charge was made. The button is here whenever you are ready.";
   if (sp.pay === "failed") payNote = `The card page could not be opened just now. Try again in a minute, or email ${CONTACT_EMAIL}.`;
   if (sp.pay === "paid") payNote = "The build fee is already paid; nothing more is owed on it.";
+  if (sp.pay === "running") payNote = "Your monthly plan is already running, so a second one was not started. The build fee is paid on its own, with the buttons here.";
   if (sp.pay === "half-paid" || sp.pay === "part-paid")
     payNote = n === 2 ? "The deposit is already paid. Only the balance is left, and it is due at launch." : `Part of the build fee is already paid. The rest is sold one ${word} at a time, from the button below.`;
 

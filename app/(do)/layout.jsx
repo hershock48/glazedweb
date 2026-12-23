@@ -1,4 +1,5 @@
 import "../globals.css";
+import { Bricolage_Grotesque } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import {
   CONTACT_EMAIL,
@@ -103,11 +104,16 @@ const localBusinessSchema = {
   ],
 };
 
+// Display face for headings and prices (preview, 2026-12-23). Downloaded at
+// build and served from our own origin, the same rule brand.md sets for
+// client sites; body text stays on the system stack.
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+
 export default function DoRootLayout({ children }) {
   // suppressHydrationWarning + the .js gate script: same as the English
   // layout, see the comment there. Keep the two in sync.
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className={display.variable} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js")` }} />
         <script

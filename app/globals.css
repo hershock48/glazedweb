@@ -684,3 +684,138 @@
   .agr-done p { font-size: 15px; color: #5A4A3A; line-height: 1.6; margin-bottom: 10px; }
   .agr-done a:not(.btn) { color: var(--raspberry-ink); font-weight: 700; }
   .agr-foot { margin-top: 40px; }
+
+  /* ============ glass preview (2026-12-23) ============
+     Kevin asked for a top-tier, glassy pass. Four moves, kept together here
+     so the whole preview reads (and reverts) as one block:
+     1. a display face on headings and prices,
+     2. glass only where something colored sits behind it: the header, the
+        featured menu card over a glaze glow, and the phone order bar,
+     3. smooth page changes with the browser's own view transitions,
+     4. solid fallbacks for reduced transparency and old browsers.
+     Glass is limited to three elements on purpose: every backdrop-filter is
+     a blur the phone redoes as the page scrolls. */
+
+  /* 1. display face. Bricolage Grotesque comes in through next/font as
+     --font-display; the system stack stays as the fallback and as body. */
+  h1, h2, h3, .mcard .price, .order-bar-price b {
+    font-family: var(--font-display), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-optical-sizing: auto;
+  }
+  h1 { letter-spacing: -2.4px; }
+  h2.sec-title, .ctaband h2 { letter-spacing: -1.2px; }
+
+  /* 2a. header: a little more glass than before, and a hairline of light
+     on its lower edge so it reads as a pane, not a tint. */
+  header {
+    background: rgba(253, 246, 236, 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    box-shadow: 0 1px 0 rgba(255,255,255,.6) inset;
+  }
+
+  /* 2b. the glow behind the menu: the donut's pink and the glaze's green,
+     soft enough to read as light, not shapes. Static, because anything that
+     moves behind glass makes the blur repaint every frame. */
+  .menu-grid { position: relative; isolation: isolate; }
+  .menu-grid::before {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    inset: -60px -40px;
+    background:
+      radial-gradient(30% 58% at 50% 50%, rgba(232,77,138,.58), transparent 72%),
+      radial-gradient(26% 46% at 70% 22%, rgba(191,224,122,.62), transparent 72%),
+      radial-gradient(24% 40% at 32% 80%, rgba(191,224,122,.46), transparent 72%);
+  }
+  /* the glow reaches past the grid's sides; clip it at the section so it
+     never widens the page on a phone. clip, not hidden, so the OPEN sign
+     can still hang above the section's top edge. */
+  #menu { overflow-x: clip; }
+  @media (max-width: 800px) {
+    .menu-grid::before {
+      inset: -40px -24px;
+      background:
+        radial-gradient(75% 24% at 50% 50%, rgba(232,77,138,.48), transparent 72%),
+        radial-gradient(60% 14% at 78% 37%, rgba(191,224,122,.55), transparent 72%),
+        radial-gradient(60% 14% at 22% 64%, rgba(191,224,122,.42), transparent 72%);
+    }
+  }
+
+  /* 2c. the featured card is the one pane of glass on the menu. White at
+     .58 keeps chocolate and taupe text above 4.5 over the brightest pink
+     the glow reaches. The inset lines are the glass's edge catching light. */
+  .mcard.featured {
+    background: rgba(255,255,255,.58);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1.5px solid rgba(255,255,255,.85);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.9) inset,
+      0 -1px 0 rgba(232,77,138,.18) inset,
+      0 30px 60px -24px rgba(206,54,114,.38),
+      0 0 0 1px rgba(232,77,138,.22);
+  }
+  .mcard.featured:hover { border-color: rgba(255,255,255,.95); }
+  /* the plain cards sit a step back so the glass one leads */
+  .mcard:not(.featured) { background: rgba(255,255,255,.9); }
+
+  /* 2d. phone order bar. Hidden above 640px, where the header button is
+     always in reach. Fixed to the bottom with the safe-area inset so it
+     clears the iPhone home bar, and the page gets matching room at the end
+     so the bar never sits over the footer's last line. */
+  .order-bar { display: none; }
+  @media (max-width: 640px) {
+    .order-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: fixed; z-index: 60; left: 12px; right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      padding: 10px 10px 10px 18px; border-radius: 999px;
+      background: rgba(255,253,248,.7);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      backdrop-filter: blur(18px) saturate(180%);
+      border: 1px solid rgba(255,255,255,.8);
+      box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 14px 34px -12px rgba(43,30,22,.35);
+    }
+    .order-bar-price { font-size: 13px; color: #5A4A3A; }
+    .order-bar-price b { font-size: 18px; color: var(--chocolate); letter-spacing: -.4px; }
+    .order-bar .btn { padding: 11px 18px; }
+    footer .inner { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+    /* rises in once the hero's buttons are gone, where the browser can tie
+       an animation to scroll. visibility rides along so the hidden bar
+       cannot take a tap meant for the page under it. */
+    @supports (animation-timeline: scroll()) {
+      .order-bar {
+        animation: order-bar-in linear both;
+        animation-timeline: scroll(root);
+        animation-range: 420px 560px;
+      }
+      @keyframes order-bar-in {
+        from { opacity: 0; transform: translateY(24px); visibility: hidden; }
+        to { opacity: 1; transform: none; visibility: visible; }
+      }
+    }
+  }
+
+  /* 3. page changes cross-fade instead of flashing white. Every link on the
+     site is a plain <a>, so the browser's cross-document transition does it
+     with no script. Browsers without it navigate as before. */
+  @view-transition { navigation: auto; }
+  header { view-transition-name: site-header; }
+
+  @media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+    .order-bar { animation: none !important; opacity: 1; transform: none; visibility: visible; }
+  }
+
+  /* 4. solid fallbacks. Someone who asked the system for less transparency,
+     or a browser without backdrop-filter, gets opaque panes with the same
+     borders and shadows. */
+  @media (prefers-reduced-transparency: reduce) {
+    header { background: var(--cream); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .mcard.featured, .mcard:not(.featured) { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .order-bar { background: var(--cream-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    header { background: var(--cream); }
+    .mcard.featured { background: #fff; }
+    .order-bar { background: var(--cream-2); }
+  }

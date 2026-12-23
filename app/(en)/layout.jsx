@@ -1,4 +1,5 @@
 import "../globals.css";
+import { Bricolage_Grotesque } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { PRICING, usd } from "@/lib/pricing";
@@ -76,11 +77,16 @@ const localBusinessSchema = {
   ],
 };
 
+// Display face for headings and prices (preview, 2026-12-23). Downloaded at
+// build and served from our own origin, the same rule brand.md sets for
+// client sites; body text stays on the system stack.
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+
 export default function RootLayout({ children }) {
   // suppressHydrationWarning: the .js gate script below adds a class to <html>
   // before React hydrates, and React would otherwise warn about the mismatch.
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={display.variable} suppressHydrationWarning>
       <body>
         {/* The .js gate. reveal-on-scroll hides elements via `html.js .reveal`
             so a blocked script leaves the page complete instead of blank; this

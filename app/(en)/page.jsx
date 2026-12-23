@@ -353,6 +353,19 @@ export default function Home() {
 
       <DripDivider fill="#E84D8A" bg="var(--chocolate-2)" />
 
+      {/* Floating order bar, phones only (preview, 2026-12-23). Glass over
+          whatever scrolls behind it. Where the browser supports scroll-driven
+          animation it rises in once the hero's own buttons have scrolled
+          away; elsewhere it is simply there. CSS only, no script. */}
+      <div className="order-bar">
+        <span className="order-bar-price">
+          From <b>{usd(PRICING.us.original.build)}</b>
+        </span>
+        <a className="btn" href="/order">
+          Start your order
+        </a>
+      </div>
+
       <footer>
         <div className="inner">
           <div className="foot-top">

@@ -121,18 +121,41 @@ on, 19 got the right card, and the AI put up no card on 12 ordinary questions (t
 word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the shelf,
 it was 55 of 58 emergencies, and the three it missed have their own patterns now.
 
+How the book search measured on 2026-12-23, after it was rebuilt: 61 everyday
+questions, written and answered ahead of time, with all 29 books. For the 20 that
+have one known right page, that page was among the ones the AI chooses from 15
+times, against 7 before. A reader who could not tell the old answers from the new
+graded both: 55 right, 5 partly right and 1 wrong, against 46, 11 and 4 before.
+A first grading, before the guidance books got their head start and two rules
+were added, had it at 48, 10 and 3 against 47, 8 and 6. So part of the gain is
+those last fixes, and a few answers either way is how one run and one reader
+differ from the next. An answer takes about 17 seconds, and the search is one to
+three seconds of that.
+
+What it still gets wrong. It made up a phone number for Consumers Energy, before
+and after, and nothing flags that yet. A table cut from the middle of a page loses
+its heading: asked about green beans it gave the times for lima beans, which is
+longer than needed and so on the safe side. And it passes on what a page says even
+when the page is old advice, like car antifreeze in a toilet tank.
+
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
 library, with its word index beside it (`<name>.v3.db`). `glazed books` lists
 them, `glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it
 arrived whole and indexes it (names are at download.kiwix.org/zim). About 100,000
-pages index in three minutes, and the full Wikipedia takes about four and a half
-hours. To remove one, close the window and delete both files.
+pages index in one to five minutes (scanned pages are the slow ones), and the
+full Wikipedia took three and a half hours on 2026-12-23. To remove one, close
+the window and delete both files.
 
 **How it finds a page.** It searches your own words every time, beside the
 searches the AI writes. It also tries your words against the other names the
 encyclopedias keep for their pages, so "heart attack" opens the page the book
-calls Myocardial infarction and "Zoloft" opens Sertraline. Before the AI chooses
-pages it is shown the part of each one that has your words in it.
+calls Myocardial infarction and "Zoloft" opens Sertraline. Each way of asking
+sends its own best passages to be read and puts them in its own order, and what
+you typed counts double against a search the AI wrote. The guidance books
+(Ready.gov, the NHS medicines, the Army's medical manuals, the survival library)
+always have their best pages read and get a head start, because a forum thread
+repeats your question in its title and an agency's page is called "Food". Before
+the AI chooses pages it is shown the part of each one that has your words in it.
 
 **Scanned books.** Some of the manuals are photographs of printed pages. Those
 are read by machine when the book is indexed, and the answer and the page link

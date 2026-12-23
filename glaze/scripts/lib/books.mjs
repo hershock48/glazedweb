@@ -422,6 +422,16 @@ export function peekOf(body, words, weigh = () => 1, size = 280) {
   return `... ${flat.slice(from, from + size)}`;
 }
 
+/** Words that are on the page itself, to open the page at this passage. The heading over
+ *  an answer ("Answer (12 votes)") is ours and is on no page, so an answer is found by
+ *  its opening words. */
+export function placeOf(p) {
+  const leaf = (p.head || "").split(" > ").at(-1);
+  if (!/^Answer(?: \(|$)/.test(leaf) || !kindOf(`${p.book}.zim`).qa) return leaf;
+  const line = p.body.split("\n").find((l) => l.trim().split(/\s+/).length >= 6) || "";
+  return line.trim().split(/\s+/).slice(0, 6).join(" ");
+}
+
 /** The books in a folder, open. `unread` names the ones on the shelf with no index this
  *  code can use: they were left out without a word until 2026-12-22. */
 export function openLibrary(dir) {

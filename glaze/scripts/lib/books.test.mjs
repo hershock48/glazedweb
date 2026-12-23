@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { addCards, appPage, cut, english, indexBook, indexed, kindOf, leaveSettled, oldIndexes, openLibrary, passagesOf, peekOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { addCards, appPage, cut, english, indexBook, indexed, kindOf, leaveSettled, oldIndexes, openLibrary, passagesOf, peekOf, placeOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
 import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
@@ -121,6 +121,9 @@ test("each answer on a Q&A page says how it was voted", () => {
   assert.deepEqual(ps.map((p) => p.head), ["How do I wire a switch?", "Answer (12 votes, the asker took this one)", "Answer (-3 votes, voted down)"]);
   assert.doesNotMatch(ps[0].body, /Questions Tags|Answers 2/);
   assert.match(ps[2].body, /^Easy\nJust swap/);
+  // The page is opened at words that are on it: our heading over an answer is not.
+  assert.equal(placeOf({ book: "diy.stackexchange.com_en_all_2026-10", ...ps[2] }), "Just swap the wires while it");
+  assert.equal(placeOf({ book: "wikipedia_en_all_nopic_2026-06", head: "Treatment > Surgery", body: "x" }), "Surgery");
 });
 
 test("translations, profiles and things for sale are left out, and counted", () => {

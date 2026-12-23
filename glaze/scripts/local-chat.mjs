@@ -39,7 +39,7 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
-import { addCards, appPage, leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
+import { addCards, appPage, leaveSettled, openLibrary, placeOf, readSheet, strayDose } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -441,7 +441,7 @@ const STUDIO = /\b(?:write|draft|rewrite|proposal|headline|invoice|web ?site|hom
 const sheet = () => readSheet(read(path.join(PAGE, "emergencies.md")));
 // A question that follows an emergency is still about it, so the model sees the steps.
 const stepsSeen = (first) => (first.length ? `STEPS ALREADY SHOWN:\n${first.map((f) => `${f.title}\n${f.text}`).join("\n\n")}\n\n` : "");
-const pageLink = (p) => `${SHELF}/${p.book}/${p.ns}/${p.url.split("/").map(encodeURIComponent).join("/")}${p.page ? `#page=${p.page}` : p.head ? `#:~:text=${encodeURIComponent(p.head.split(" > ").at(-1)).replace(/-/g, "%2D")}` : ""}`;
+const pageLink = (p) => `${SHELF}/${p.book}/${p.ns}/${p.url.split("/").map(encodeURIComponent).join("/")}${p.page ? `#page=${p.page}` : placeOf(p) ? `#:~:text=${encodeURIComponent(placeOf(p)).replace(/-/g, "%2D")}` : ""}`;
 
 /** A question that is not studio work. Three short jobs for the model: what to search
  *  for, which pages help, and the answer. The steps in the emergency sheet go on screen
@@ -558,6 +558,9 @@ async function lookUp(c, last, { put, signal }) {
     // Every line of it was on something the steps settle.
     const bare = !text.replace(/The books here do not cover this, so this is from memory[.:]?/g, "").trim();
     if (bare) text = STEPS_COVER;
+    // It opened three answers in a row by saying the books do not cover it and taking that
+    // back in the next breath ("Wait, page [1] does cover it."), on a child's dose. Both go.
+    text = text.replace(/^\s*The books here do not cover this, so this is from memory\.\s*Wait, page \[\d+\] does cover it\.\s*/, "");
     if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");

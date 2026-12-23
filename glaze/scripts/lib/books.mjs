@@ -388,11 +388,21 @@ const DULL = new Set("the a an and or of to in on at for with from by is are was
 export const terms = (q) => [...new Set((q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length > 1 && !DULL.has(w)))];
 const stem = (t) => (t.length > 5 ? t.slice(0, -2) : t);
 
-const BIG = 400_000; // passages, over which a book's common words are too many to rank
-const ENOUGH = 200_000; // passages one search may rank in a big book
+const BIG = 400_000; // passages, over which a book gives its best 30 and not its best 12
 const COUNT_TO = 3_000_000; // counting a word stops here: past it, the word is simply common
 const RARE = 7; // a word's weight when it is in about one passage in a thousand, or fewer
-const WAYS = 7; // ways of asking that one question is searched
+// The settings of a search, measured on the 61 test questions of 2026-12-19. A test or a
+// bench passes its own to openLibrary to try another.
+const SET = {
+  ways: 7, // ways of asking that one question is searched
+  share: 20, least: 3000, most: 60_000, // passages ranked in one book: a twentieth of it, between these
+  // Passages opened and read, of the thousand or so the books offer. At 120 the right page
+  // was among the 24 for 6 of 17 known pages, at 250 for 9, at 400 and at 600 for 12.
+  read: 400,
+  own: 2, // what his own words count for, beside 1 for a search the AI wrote
+  spread: 6, // how fast a place further down an order counts for less
+  door: 0.2, // a head start for the page his own name for a thing opens
+};
 // The same pages under two covers: the medical encyclopedia is the full one's pages
 // again, and the big survival library holds the four small ones.
 const FAMILY = /^(?:wikipedia|zimgit)(?=[_-])/;
@@ -434,7 +444,8 @@ export function placeOf(p) {
 
 /** The books in a folder, open. `unread` names the ones on the shelf with no index this
  *  code can use: they were left out without a word until 2026-12-22. */
-export function openLibrary(dir) {
+export function openLibrary(dir, settings = {}) {
+  const set = { ...SET, ...settings };
   const books = [], unread = [];
   if (fs.existsSync(dir)) {
     // One copy of a book: the newest that has its index. A newer copy put beside the old
@@ -451,7 +462,7 @@ export function openLibrary(dir) {
         key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), passages: Number(info.passages), scanned: Number(info.scanned) || 0,
         db, zim: openZim(file), kind: kindOf(file), cuts: new Map(),
         row: db.prepare("SELECT * FROM p WHERE id=?"),
-        top: db.prepare("SELECT rowid AS id FROM f WHERE f MATCH ? ORDER BY bm25(f, 5, 3, 1) LIMIT ?"),
+        top: db.prepare("SELECT rowid AS id, bm25(f, 5, 3, 1) AS s FROM f WHERE f MATCH ? ORDER BY s LIMIT ?"),
         many: db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM f WHERE f MATCH ? LIMIT ${COUNT_TO})`),
       });
     }
@@ -575,35 +586,48 @@ export function openLibrary(dir) {
   }
 
   const quoted = (t) => `"${t}"`;
-  /** The search to run in one book. In a big book a common word is in millions of
-   *  passages, and ranking them all took up to twelve seconds in the full Wikipedia. So
-   *  the rare words choose the passages and every word still ranks them: ten test
-   *  searches ran 3 to 30 times faster and kept 9 to 12 of the old first twelve. */
+  // How rare a word is in one book, the way the book's own ranking counts it.
+  const rare = (b, t) => Math.max(1e-6, Math.log((b.passages - count(b, t) + 0.5) / (count(b, t) + 0.5)));
+  /** The search to run in one book, and the most its score could come to. A common word
+   *  is in millions of passages, and ranking them all took up to twelve seconds in the
+   *  full Wikipedia. So the rare words choose the passages and every word still ranks
+   *  them: only so many passages are ranked in a book, however big it is. */
   function matchFor(b, here) {
-    const any = here.map(quoted).join(" OR ");
-    if (b.passages <= BIG || here.length < 2) return any;
-    const rare = [...here].sort((x, y) => count(b, x) - count(b, y)), picked = [];
-    let sum = 0;
-    for (const t of rare) {
-      if (picked.length && sum + count(b, t) > ENOUGH) break;
+    const any = here.map(quoted).join(" OR "), sum = (ts) => ts.reduce((n, t) => n + rare(b, t), 0);
+    const room = Math.min(set.most, Math.max(set.least, b.passages / set.share));
+    const order = [...here].sort((x, y) => count(b, x) - count(b, y)), picked = [];
+    let got = 0;
+    for (const t of order) {
+      if (picked.length && got + count(b, t) > room) break;
       picked.push(t);
-      sum += count(b, t);
+      got += count(b, t);
     }
-    if (picked.length === here.length) return any;
+    if (picked.length === here.length) return { sql: any, most: sum(here) };
     // Even the rarest is common: only passages that have the two rarest together.
-    if (sum > ENOUGH) return `(${quoted(rare[0])} AND ${quoted(rare[1])}) AND (${any})`;
-    return `(${picked.map(quoted).join(" OR ")}) AND (${any})`;
+    if (got > room) return { sql: `(${quoted(order[0])} AND ${quoted(order[1])}) AND (${any})`, most: sum(here) + sum(order.slice(0, 2)) };
+    return { sql: `(${picked.map(quoted).join(" OR ")}) AND (${any})`, most: sum(here) + sum(picked) };
   }
 
-  /** The best passages across every book for a few ways of asking. Each book's own ranking
-   *  only says what is best in that book, and the best a medical encyclopedia has on
-   *  "iphone 13 battery" is nonsense. So the books are judged against each other by which
-   *  of the asked words a passage really has, the rare ones counting most and a word in
-   *  the title counting double. Each hit carries `peek`, the stretch of it to show when
-   *  pages are chosen, and `said` when his own name for the page led to it. */
+  /** The best passages across every book for a few ways of asking, his own words first.
+   *
+   *  Each book's own ranking only says what is best in that book, and the best a medical
+   *  encyclopedia has on "iphone 13 battery" is nonsense. So it goes in two steps. First
+   *  every book gives its best few, each with how near it came to the most that book
+   *  could have scored: a book that lacks a word he used cannot come near. Only the
+   *  nearest are opened and read, because opening a page is the slow part. Those are
+   *  judged against each other by which of the asked words they really have, the rare
+   *  ones counting most and a word in the title counting double.
+   *
+   *  Then each way of asking puts them in its own order, and a passage is placed by how
+   *  high it stands in those orders, his own words counting double. Adding them up any
+   *  other way let four searches the AI wrote outvote the one thing he typed: his words
+   *  alone found 9 of 17 known pages, and with the AI's searches beside them, 5.
+   *
+   *  Each hit carries `peek`, the stretch of it to show when pages are chosen, and `said`
+   *  when his own name for the page led to it. */
   function search(queries, want = 12) {
     const texts = queries.filter((q) => typeof q === "string" && q.trim()), asked = [];
-    const ask = (ts) => void (ts.length && asked.length < WAYS && !asked.some((a) => a.join() === ts.join()) && asked.push(ts));
+    const ask = (ts) => void (ts.length && asked.length < set.ways && !asked.some((a) => a.join() === ts.join()) && asked.push(ts));
     texts.forEach((q) => ask(terms(q)));
     if (!asked.length || !books.length) return [];
     const total = books.reduce((n, b) => n + b.passages, 0) || 1, weights = new Map();
@@ -612,10 +636,11 @@ export function openLibrary(dir) {
       return weights.get(t);
     };
     const found = new Map();
-    const note = (b, id, place, said) => {
-      const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place };
+    const note = (b, id, place, near, said) => {
+      const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place, near: 0 };
       hit.place = Math.min(hit.place, place);
-      if (said) hit.said = said;
+      hit.near = Math.max(hit.near, near);
+      if (said !== undefined) (hit.door = true), (hit.said = said);
       found.set(k, hit);
     };
     // One common word is a door to nothing: "tigers" forwards to the animal.
@@ -623,7 +648,7 @@ export function openLibrary(dir) {
       try {
         const p = pageStart(d.b, d.e, d.heading);
         if (!p) continue;
-        note(d.b, p.id, 0, d.sent ? d.said : "");
+        note(d.b, p.id, 0, 1, d.sent ? d.said : "");
         // The page's own name is what the other books call it too.
         if (d.sent) ask(terms(d.e.title));
       } catch {}
@@ -635,14 +660,18 @@ export function openLibrary(dir) {
         const here = ts.filter((t) => count(b, t) > 0);
         // A book without the words that matter has nothing to say on this one.
         if (here.reduce((n, t) => n + weigh(t), 0) < whole * 0.4) continue;
+        const m = matchFor(b, here);
+        // 2.2 is the most one word can add. A word the book has nowhere counts as its rarest.
+        const most = 2.2 * (m.most + (ts.length - here.length) * Math.log(2 * b.passages + 1));
         try {
-          b.top.all(matchFor(b, here), b.passages > BIG ? 30 : 12).forEach(({ id }, place) => note(b, id, place));
+          b.top.all(m.sql, b.passages > BIG ? 30 : 12).forEach(({ id, s }, place) => note(b, id, place, -s / most));
         } catch {}
       }
     }
     keep();
-    const all = [...new Set(asked.flat())], out = [];
-    for (const h of found.values()) {
+    const all = [...new Set(asked.flat())], read = [];
+    const nearest = [...found.values()].sort((x, y) => (y.door ? 1 : 0) - (x.door ? 1 : 0) || y.near - x.near).slice(0, set.read);
+    for (const h of nearest) {
       let x = null;
       // A page that will not open is passed over. It used to stop the whole question.
       try {
@@ -650,22 +679,25 @@ export function openLibrary(dir) {
       } catch {}
       if (!x) continue;
       const top = `${x.title} ${x.head}`.toLowerCase(), low = x.body.toLowerCase();
-      const fit = (ts) => ts.reduce((n, t) => n + weigh(t) * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0) / ts.reduce((n, t) => n + 2 * weigh(t), 0);
-      const fits = asked.map(fit);
       // A page of parts for sale has every word in its title and nothing to say.
       const thin = Math.min(1, 0.6 + x.body.length / 1000);
-      out.push({ ...x, ...(h.said ? { said: h.said } : {}), score: (Math.max(...fits) + fits.reduce((n, f) => n + f, 0) / fits.length + 0.3 / (1 + h.place) + (h.said ? 0.3 : 0)) * thin });
+      const fits = asked.map((ts) => (thin * ts.reduce((n, t) => n + weigh(t) * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0)) / ts.reduce((n, t) => n + 2 * weigh(t), 0));
+      read.push({ ...x, ...(h.said ? { said: h.said } : {}), fits, place: h.place, score: h.said ? set.door : 0 });
     }
+    asked.forEach((ts, q) => {
+      const order = read.filter((x) => x.fits[q] > 0).sort((x, y) => y.fits[q] - x.fits[q] || x.place - y.place);
+      order.forEach((x, at) => (x.score += (q ? 1 : set.own) / (set.spread + at)));
+    });
     // Two passages from one page at most: five views of one article is one view. And a
     // passage once, whichever book it is in: one place in eight went to an exact repeat.
     const perPage = Object.create(null), seen = new Set();
-    return out.sort((x, y) => y.score - x.score).filter((x) => {
+    return read.sort((x, y) => y.score - x.score).filter((x) => {
       const family = x.book.match(FAMILY)?.[0], page = family ? `${family}/${x.title}/${x.page || ""}` : `${x.book}/${x.url}/${x.page || ""}`;
       const start = x.body.replace(/\s+/g, " ").slice(0, 160).toLowerCase();
       if (seen.has(start) || (perPage[page] = (perPage[page] || 0) + 1) > 2) return false;
       seen.add(start);
       return true;
-    }).slice(0, want).map((x) => ({ ...x, peek: peekOf(x.body, all, weigh) }));
+    }).slice(0, want).map(({ fits, place, ...x }) => ({ ...x, peek: peekOf(x.body, all, weigh) }));
   }
 
   /** The passage that follows this one on the same page or in the same book, or null. */

@@ -72,7 +72,8 @@ export function openZim(file) {
     const raw = at(from, to - from), how = raw[0] & 15, wide = raw[0] & 16 ? 8 : 4;
     let data;
     if (how <= 1) data = raw.subarray(1);
-    else if (how === 5) data = zlib.zstdDecompressSync(raw.subarray(1), { finishFlush: zlib.constants.ZSTD_e_flush });
+    // In 4 MB pieces: the default 16 KB meant 150 pieces to join for every cluster.
+    else if (how === 5) data = zlib.zstdDecompressSync(raw.subarray(1), { finishFlush: zlib.constants.ZSTD_e_flush, chunkSize: 4 << 20 });
     else throw new Error(`cluster ${n} is packed a way this reader does not know (${how})`);
     const off = (i) => (wide === 8 ? big(data, i * 8) : data.readUInt32LE(i * 4));
     const c = { count: off(0) / wide - 1, blob: (i) => data.subarray(off(i), off(i + 1)) };

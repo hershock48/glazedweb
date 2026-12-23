@@ -190,6 +190,28 @@ test("the same passage in two books comes up once, and the peek starts on his wo
   lib.close();
 });
 
+test("what he typed counts for more than a search the AI wrote, and only so many passages are read", () => {
+  const d = path.join(dir, "own");
+  fs.mkdirSync(d);
+  const page = (t, line) => `<h1>${t}</h1><p>${line.repeat(6)}</p>`;
+  makeZim(path.join(d, "home.zim"), [
+    ["C", "Bleed", "Bleeding a radiator", "text/html", page("Bleeding a radiator", "Open the bleed valve on the cold radiator with the key until water comes. ")],
+    ["C", "Boiler", "Boiler pressure", "text/html", page("Boiler pressure", "The boiler pressure is raised at the filling loop under the boiler. ")],
+    ["C", "Pump", "Heating pump", "text/html", page("Heating pump", "The pump moves hot water from the boiler round the house. ")],
+  ]);
+  indexBook(path.join(d, "home.zim"), () => {});
+  const lib = openLibrary(d);
+  // His words come first in the list. The AI's search is about the boiler.
+  assert.equal(lib.search(["my radiator is cold at the top how do i bleed it", "boiler pressure filling loop"], 5)[0].title, "Bleeding a radiator");
+  // The same two the other way round: now the boiler is what he asked about.
+  assert.equal(lib.search(["boiler pressure filling loop", "my radiator is cold at the top how do i bleed it"], 5)[0].title, "Boiler pressure");
+  lib.close();
+  // A bench can try another setting: with one passage read, one comes back.
+  const tight = openLibrary(d, { read: 1 });
+  assert.equal(tight.search(["boiler radiator pump"], 5).length, 1);
+  tight.close();
+});
+
 test("a scanned book is read by machine, its pages say so, and it gets its real name", () => {
   const d = path.join(dir, "scan");
   fs.mkdirSync(d);

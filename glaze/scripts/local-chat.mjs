@@ -499,8 +499,9 @@ async function lookUp(c, last, { put, signal }) {
       // His own words are searched every time, beside the AI's. With only the AI's, "sump pump
       // quit" was never looked up as "sump pump", and when it wrote no searches at all nothing
       // was looked up: it then said from memory that the Tigers never won a World Series
-      // (2026-12-19). The first lines of a long message carry the question.
-      const hits = lib.search([...(s?.searches || []).slice(0, 4), last.text.slice(0, 240), ...(s ? [] : asked.slice(0, -1))], 24);
+      // (2026-12-19). The first lines of a long message carry the question. His words go
+      // first: the search counts the first way of asking double.
+      const hits = lib.search([last.text.slice(0, 240), ...(s?.searches || []).slice(0, 4), ...(s ? [] : asked.slice(0, -1))], 24);
       if (hits.length) {
         const pick = await quick(
           "You get a question and a numbered list of pages found in reference books. Give the numbers of the pages that would help answer it, the most useful first, 5 at most. Leave out a page that only shares a word with the question. An empty list is right when none of them help.",

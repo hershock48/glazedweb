@@ -39,7 +39,7 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
-import { addCards, appPage, leaveSettled, openLibrary, readSheet, strayDose } from "./lib/books.mjs";
+import { addCards, appPage, leaveSettled, openLibrary, placeOf, readSheet, strayDose } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -441,7 +441,7 @@ const STUDIO = /\b(?:write|draft|rewrite|proposal|headline|invoice|web ?site|hom
 const sheet = () => readSheet(read(path.join(PAGE, "emergencies.md")));
 // A question that follows an emergency is still about it, so the model sees the steps.
 const stepsSeen = (first) => (first.length ? `STEPS ALREADY SHOWN:\n${first.map((f) => `${f.title}\n${f.text}`).join("\n\n")}\n\n` : "");
-const pageLink = (p) => `${SHELF}/${p.book}/${p.ns}/${p.url.split("/").map(encodeURIComponent).join("/")}${p.page ? `#page=${p.page}` : p.head ? `#:~:text=${encodeURIComponent(p.head).replace(/-/g, "%2D")}` : ""}`;
+const pageLink = (p) => `${SHELF}/${p.book}/${p.ns}/${p.url.split("/").map(encodeURIComponent).join("/")}${p.page ? `#page=${p.page}` : placeOf(p) ? `#:~:text=${encodeURIComponent(placeOf(p)).replace(/-/g, "%2D")}` : ""}`;
 
 /** A question that is not studio work. Three short jobs for the model: what to search
  *  for, which pages help, and the answer. The steps in the emergency sheet go on screen
@@ -496,11 +496,16 @@ async function lookUp(c, last, { put, signal }) {
       showSteps(more.filter((x) => !(chokes && /not breathing$/i.test(x.title))));
     }
     if (lib.books.length) {
-      const hits = lib.search([...(s?.searches || []), ...(s ? [] : asked)].slice(0, 4), 16);
+      // His own words are searched every time, beside the AI's. With only the AI's, "sump pump
+      // quit" was never looked up as "sump pump", and when it wrote no searches at all nothing
+      // was looked up: it then said from memory that the Tigers never won a World Series
+      // (2026-12-19). The first lines of a long message carry the question. His words go
+      // first: the search counts the first way of asking double.
+      const hits = lib.search([last.text.slice(0, 240), ...(s?.searches || []).slice(0, 4), ...(s ? [] : asked.slice(0, -1))], 24);
       if (hits.length) {
         const pick = await quick(
           "You get a question and a numbered list of pages found in reference books. Give the numbers of the pages that would help answer it, the most useful first, 5 at most. Leave out a page that only shares a word with the question. An empty list is right when none of them help.",
-          `${question.slice(0, 4000)}\n\nPAGES FOUND:\n${hits.map((h, i) => `${i + 1}. ${h.bookTitle}: ${h.title}${h.head ? `, ${h.head}` : ""}. ${h.body.replace(/\s+/g, " ").slice(0, 260)}`).join("\n")}`,
+          `${question.slice(0, 4000)}\n\nPAGES FOUND:\n${hits.map((h, i) => `${i + 1}. ${h.bookTitle}: ${h.title}${h.said ? ` (the book's name for "${h.said}")` : ""}${h.head ? `, ${h.head}` : ""}. ${h.peek}`).join("\n")}`,
           obj({ use: list({ type: "integer" }, 5) }),
         );
         pages = pick ? [...new Set(pick.use)].map((n) => hits[n - 1]).filter(Boolean) : hits.slice(0, 4);
@@ -535,7 +540,7 @@ async function lookUp(c, last, { put, signal }) {
     if (files && tokens(files) > room) throw new Stop("That file is too long for one question. Paste the part you are asking about.");
     put({ status: used.length ? `Reading ${used.length} page${used.length === 1 ? "" : "s"}` : "Thinking" });
     const dated = Object.fromEntries(lib.books.map((b) => [b.key, b.date]));
-    const pagesText = used.map((p, i) => `[${i + 1}] ${p.bookTitle}${/^\d{4}-\d\d/.test(dated[p.book] || "") ? ` (copied ${dated[p.book].slice(0, 7)})` : ""}, "${p.title}"${p.head ? `, ${p.head}` : ""}${p.page ? `, page ${p.page}` : ""}:\n${p.body}`).join("\n\n");
+    const pagesText = used.map((p, i) => `[${i + 1}] ${p.bookTitle}${/^\d{4}-\d\d/.test(dated[p.book] || "") ? ` (copied ${dated[p.book].slice(0, 7)})` : ""}, "${p.title}"${p.head ? `, ${p.head}` : ""}${p.page ? `, page ${p.page}` : ""}${p.scan ? " (SCANNED)" : ""}${p.british ? " (BRITISH)" : ""}:\n${p.body}`).join("\n\n");
     // Left to itself it said "the books do not cover this" with the right pages in front of
     // it: brake pads for a grinding Honda, the season list for the Tigers' last title.
     const lean = used.length ? "\n\nThe PAGES were picked because they look like they help with this. Read them before you decide. Build the answer on what they say, with their numbers, and add from memory only what they leave out. If they truly say nothing that helps, say so as you were told." : "";
@@ -554,6 +559,9 @@ async function lookUp(c, last, { put, signal }) {
     // Every line of it was on something the steps settle.
     const bare = !text.replace(/The books here do not cover this, so this is from memory[.:]?/g, "").trim();
     if (bare) text = STEPS_COVER;
+    // It opened three answers in a row by saying the books do not cover it and taking that
+    // back in the next breath ("Wait, page [1] does cover it."), on a child's dose. Both go.
+    text = text.replace(/^\s*The books here do not cover this, so this is from memory\.\s*Wait, page \[\d+\] does cover it\.\s*/, "");
     if (/\[\d+\]/.test(text)) text = text.replace(/The books here do not cover this, so this is from memory\./, "The books cover only part of this. A step with no number is from memory.");
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");
@@ -563,10 +571,10 @@ async function lookUp(c, last, { put, signal }) {
       looked: true,
       text,
       ...(first.length ? { first } : {}),
-      sources: cited.map((n) => ({ n, book: used[n - 1].bookTitle, title: used[n - 1].title, head: used[n - 1].head, page: used[n - 1].page, link: pageLink(used[n - 1]) })),
+      sources: cited.map((n) => ({ n, book: used[n - 1].bookTitle, title: used[n - 1].title, head: used[n - 1].head, page: used[n - 1].page, link: pageLink(used[n - 1]), ...(used[n - 1].scan ? { scan: true } : {}) })),
       // It read pages on a kitchen GFCI tripping in the rain, judged them to be about outdoor
       // ones, and answered from memory. He can still open them and judge for himself.
-      near: cited.length || bare ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p) })),
+      near: cited.length || bare ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p), ...(p.scan ? { scan: true } : {}) })),
       noBooks: !lib.books.length,
       memory: fc.hard.map((h) => h.shown),
       // Told never to give a dose without a page, it gave one for amoxicillin anyway.
@@ -629,6 +637,7 @@ const actions = {
     chats: listChats(),
     kinds: KINDS,
     books: books().books.map(({ key, title, what, date, pages, zim }) => ({ title, what, date, pages, link: zim.main ? `${SHELF}/${key}/${zim.main.ns}/${zim.main.url.split("/").map(encodeURIComponent).join("/")}` : null })),
+    unread: books().unread.length,
     clients: clientList().map((c) => ({ slug: c.slug, title: c.title })).sort((a, b) => a.title.localeCompare(b.title)),
     rules: rules(),
     asOf: FROM_SOURCE ? kitDate() : "a working copy",

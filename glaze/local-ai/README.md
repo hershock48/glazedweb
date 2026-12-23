@@ -121,11 +121,55 @@ on, 19 got the right card, and the AI put up no card on 12 ordinary questions (t
 word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the shelf,
 it was 55 of 58 emergencies, and the three it missed have their own patterns now.
 
+How the book search measured on 2026-12-23, after it was rebuilt: 61 everyday
+questions, written and answered ahead of time, with all 29 books. For the 20 that
+have one known right page, that page was among the ones the AI chooses from 15
+times, against 7 before. A reader who could not tell the old answers from the new
+graded both: 55 right, 5 partly right and 1 wrong, against 46, 11 and 4 before.
+A first grading, before the guidance books got their head start and two rules
+were added, had it at 48, 10 and 3 against 47, 8 and 6. So part of the gain is
+those last fixes, and a few answers either way is how one run and one reader
+differ from the next. An answer takes about 17 seconds, and the search is one to
+three seconds of that.
+
+What it still gets wrong. It made up a phone number for Consumers Energy, before
+and after, and nothing flags that yet. A table cut from the middle of a page loses
+its heading: asked about green beans it gave the times for lima beans, which is
+longer than needed and so on the safe side. And it passes on what a page says even
+when the page is old advice, like car antifreeze in a toilet tank.
+
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
-library, with its word index beside it. `glazed books` lists them,
-`glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it arrived
-whole and indexes it (names are at download.kiwix.org/zim). About 100,000 pages
-index in two minutes. To remove one, close the window and delete both files.
+library, with its word index beside it (`<name>.v3.db`). `glazed books` lists
+them, `glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it
+arrived whole and indexes it (names are at download.kiwix.org/zim). About 100,000
+pages index in one to five minutes (scanned pages are the slow ones), and the
+full Wikipedia took three and a half hours on 2026-12-23. To remove one, close
+the window and delete both files.
+
+**How it finds a page.** It searches your own words every time, beside the
+searches the AI writes. It also tries your words against the other names the
+encyclopedias keep for their pages, so "heart attack" opens the page the book
+calls Myocardial infarction and "Zoloft" opens Sertraline. Each way of asking
+sends its own best passages to be read and puts them in its own order, and what
+you typed counts double against a search the AI wrote. The guidance books
+(Ready.gov, the NHS medicines, the Army's medical manuals, the survival library)
+always have their best pages read and get a head start, because a forum thread
+repeats your question in its title and an agency's page is called "Food". Before
+the AI chooses pages it is shown the part of each one that has your words in it.
+
+**Scanned books.** Some of the manuals are photographs of printed pages. Those
+are read by machine when the book is indexed, and the answer and the page link
+both say "scanned page". A machine misreads a digit now and then, so check any
+number from a scanned page against the page itself.
+
+**British medicine pages.** The NHS medicines book was written for Britain,
+where the same medicine is sold in other strengths. The AI is told to give the
+dose in milligrams and send you to the strength printed on your own bottle.
+
+**When the index changes shape.** The number in the index's name goes up, and
+`glazed books` builds the new ones beside the old. The old ones are left alone
+until `glazed books sweep` is run, which deletes them. `glazed books` says how
+many there are and how much room they take.
 
 ## On a day with no internet
 
@@ -203,6 +247,12 @@ that one repo. A branch that is not merged comes down only when someone runs
 graphics card cannot train a model this size well. A rule trained in stays
 in after you change your mind, where a lesson is one line to edit. And
 Anthropic's terms restrict using Claude's writing to train other AI models.
+
+Looked at again on 2026-12-19. Training cannot teach it facts: a fact it can
+look up in a book beats a fact trained in, and training facts in makes a model
+make up more. The one thing training could add is your own voice, and that needs
+75 to 100 emails you wrote yourself. None are saved yet. So the order is: use
+it, fix its drafts with **Edit it myself**, and say "learn from my drafts".
 
 ## Three things that keep the drafts good
 
@@ -352,6 +402,9 @@ three times:
      maps and coding docs we built in September on its own branch. It was
      never merged and has nothing on it, because it waits on the 2 TB drive.
      Without it there is no research and no looking anything up.
+     Since 2026-12-18 that is half fixed: 29 reference books, Wikipedia and
+     the maps among them, are in `<kit>/books` and Ask anything reads them.
+     The coding docs are still missing.
 2. **Fonts.** A site that loads a Google font downloads it when it builds.
    With no internet, a build that adds a new font fails. The code card tells
    the model to use fonts already in the project.

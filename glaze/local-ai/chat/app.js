@@ -198,7 +198,8 @@ function drawMessage(m, i, last) {
   if (m.role === "note") return el("div", { className: "talk note" }, m.partial && rich(m.partial), el("p", { textContent: m.text }));
   const heads = (t) => el("p", { className: "heads", textContent: t });
   // A Q&A page's first section is headed with the question again.
-  const where = (s) => `${s.title}${s.head && s.head !== s.title ? `, ${s.head}` : ""}${s.page ? `, page ${s.page}` : ""}`;
+  // A scanned page was read by machine, so a number from it is checked against the page.
+  const where = (s) => `${s.title}${s.head && s.head !== s.title ? `, ${s.head}` : ""}${s.page ? `, page ${s.page}` : ""}${s.scan ? " (scanned page: check its numbers)" : ""}`;
   if (m.looked)
     return el("div", { className: "talk" }, ...steps(m.first), rich(m.text),
       m.sources.length && el("div", { className: "pages" }, el("p", { textContent: "Open the page:" }),
@@ -280,7 +281,7 @@ function edit(card, m, again) {
 /* ── Rules ── */
 function openBox(title, ...kids) {
   $("box-title").textContent = title;
-  $("box-body").replaceChildren(...kids);
+  $("box-body").replaceChildren(...kids.filter(Boolean));
   if (!$("box").open) $("box").showModal();
 }
 const closeBox = () => $("box").close();
@@ -300,6 +301,8 @@ function teach(text) {
 function showBooks() {
   openBox("Books on this computer",
     el("p", { textContent: state.books.length ? "They work with the internet out. Open one to read it yourself, or ask and it will find the page." : "None yet. Ask Claude to add some while you are online." }),
+    // A book with no index used to be left out without a word.
+    state.unread > 0 && el("p", { className: "heads", textContent: `${state.unread === 1 ? "One more book is" : `${state.unread} more books are`} on this computer but not ready to search. Ask Claude to index the books.` }),
     el("ul", {}, ...state.books.map((b) => el("li", {},
       el("span", {}, b.title, el("small", { textContent: `${b.what.replace(/\.$/, "")}.${b.date ? ` From ${new Date(`${b.date}T12:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.` : ""}` })),
       b.link && el("a", { href: b.link, target: "_blank", rel: "noreferrer", textContent: "Open", ariaLabel: `Open ${b.title}` })))),

@@ -170,7 +170,7 @@ export default async function ProjectPage({ params }) {
                 </b>
                 <span>
                   {monthlyRunning
-                    ? "Running. Charged to your card on the same day each month; stop it any time with thirty days’ notice, and the site stays yours."
+                    ? `Running. Charged to your card on the same day each month; stop it any time with thirty days’ notice${hold ? "" : ", and the site stays yours"}.`
                     : order.monthlyNow === true && order.live !== true
                       ? "Not started yet. It can start today, from the button on the agreement page."
                     : (buildPaid || order.monthlyFromLaunch === true) && order.live === true

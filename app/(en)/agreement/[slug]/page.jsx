@@ -148,6 +148,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
 
   let payNote = null;
   if (sp.pay === "cancelled") payNote = "No charge was made. The button is here whenever you are ready.";
+  if (sp.pay === "held") payNote = "The build fee is on hold, so the card page was not opened and nothing was charged.";
   if (sp.pay === "failed") payNote = `The card page could not be opened just now. Try again in a minute, or email ${CONTACT_EMAIL}.`;
   if (sp.pay === "paid") payNote = "The build fee is already paid; nothing more is owed on it.";
   if (sp.pay === "half-paid" || sp.pay === "part-paid")

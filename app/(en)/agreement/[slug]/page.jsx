@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { LogoDefs, Mark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { getCustomOrder, money, firstInvoicePhrase, firstPaymentTotal, AGREEMENT_VERSION, PROVIDER } from "@/lib/customOrders";
 import { monthlyStatus } from "@/lib/monthly";
 import { buildStatus, installments, paidHow, partAmount, partFee, partWord } from "@/lib/buildfee";
+import { acceptCookieName, mayPay, validPass } from "@/lib/acceptance";
 import CustomOrderAccept from "@/components/CustomOrderAccept";
 
 /**
@@ -17,7 +19,8 @@ import CustomOrderAccept from "@/components/CustomOrderAccept";
  * and numbers, where things stand (build fee paid, monthly plan running),
  * the buttons that pay the build fee and start the monthly plan on
  * glazedweb's Stripe (lib/buildfee.js, lib/monthly.js), and the acceptance
- * itself.
+ * itself. The buttons stay hidden until the agreement is accepted
+ * (lib/acceptance.js).
  *
  * Everything about the client comes from lib/customOrders.js. The monthly
  * status is read live from Stripe on every view (lib/monthly.js), so the
@@ -47,7 +50,7 @@ export async function generateMetadata({ params }) {
           type: "website",
           url: `https://www.glazedweb.com/agreement/${order.slug}`,
           title: `${order.client}: agreement and payments`,
-          description: "Your agreement with Glazed Web. The pay button for the next payment is on this page.",
+          description: "Your agreement with Glazed Web. Accept it and pay on the same page.",
         }
       : undefined,
   };
@@ -67,9 +70,17 @@ export default async function CustomOrderPage({ params, searchParams }) {
   const sp = (await searchParams) || {};
   const sessionId = typeof sp.session_id === "string" ? sp.session_id : undefined;
   const [status, build] = await Promise.all([monthlyStatus(order, sessionId), buildStatus(order, sessionId)]);
-  const payHref = `/api/pay/${order.slug}`;
-  const buildHref = `${payHref}?what=build`;
-  const halfHref = `${payHref}?what=part`;
+  // Pay buttons wait for the acceptance (Kevin, 2026-12-23; lib/acceptance.js).
+  // `ok` is the pass in the client's signed copy; it rides along on the pay
+  // links because this page cannot set the cookie itself.
+  const ok = typeof sp.ok === "string" && validPass(order.slug, sp.ok) ? sp.ok : null;
+  const saved = (await cookies()).get(acceptCookieName(order.slug))?.value;
+  const payOpen = mayPay(order, { build, monthly: status, passes: [ok, saved] });
+  const okQuery = ok ? `&ok=${ok}` : "";
+  const payBase = `/api/pay/${order.slug}`;
+  const payHref = `${payBase}?what=monthly${okQuery}`;
+  const buildHref = `${payBase}?what=build${okQuery}`;
+  const halfHref = `${payBase}?what=part${okQuery}`;
   const monthlyRunning = status.state === "active";
   const buildPaid = build.state === "paid";
   const buildHalf = build.state === "part";
@@ -148,12 +159,24 @@ export default async function CustomOrderPage({ params, searchParams }) {
 
   let payNote = null;
   if (sp.pay === "cancelled") payNote = "No charge was made. The button is here whenever you are ready.";
+  if (sp.pay === "accept" && !payOpen) payNote = "Nothing was charged. Accept the agreement first, and the pay button appears here.";
   if (sp.pay === "held") payNote = "The build fee is on hold, so the card page was not opened and nothing was charged.";
   if (sp.pay === "failed") payNote = `The card page could not be opened just now. Try again in a minute, or email ${CONTACT_EMAIL}.`;
   if (sp.pay === "paid") payNote = "The build fee is already paid; nothing more is owed on it.";
   if (sp.pay === "running") payNote = "Your monthly plan is already running, so a second one was not started. The build fee is paid on its own, with the buttons here.";
   if (sp.pay === "half-paid" || sp.pay === "part-paid")
     payNote = n === 2 ? "The deposit is already paid. Only the balance is left, and it is due at launch." : `Part of the build fee is already paid. The rest is sold one ${word} at a time, from the button below.`;
+
+  // Stands where the pay buttons will be until the agreement is accepted. When
+  // Stripe cannot be read they may have paid already, so nothing is offered and
+  // the row's own "refresh in a minute" line speaks instead.
+  const acceptFirst = build.unsure || status.unsure ? null : (
+    <span className="agr-btns">
+      <a className="btn" href="#accept">
+        Accept the agreement first
+      </a>
+    </span>
+  );
 
   return (
     <>
@@ -190,12 +213,11 @@ export default async function CustomOrderPage({ params, searchParams }) {
           Two documents make the whole deal, and both are on this page or one tap from it. The first is the{" "}
           <Link href="/agreement">{AGREEMENT_VERSION}</Link>, the same published terms every glazedweb client gets: you
           own the site outright, month to month, thirty days&rsquo; notice, no penalty, Michigan law. The second is the
-          Exhibit A below, which fills in what was built for you, what it costs
+          Exhibit A below, which fills in {order.live ? "what was built" : "what we build"} for you, what it costs
           {summaries.map((s) => `, and ${s}`).join("")}. Accepting at the bottom accepts both together.
         </p>
         <p className="agr-note">
-          If anything is unclear, ask before accepting: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or a
-          text.
+          If anything is unclear, ask before accepting: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
 
         <section className="legal">
@@ -241,6 +263,8 @@ export default async function CustomOrderPage({ params, searchParams }) {
                       </a>
                     </span>
                   )
+                ) : !buildPaid && !hold && build.state !== "off" && !payOpen ? (
+                  acceptFirst
                 ) : !buildPaid && !hold && build.state !== "off" ? (
                   <span className="agr-btns">
                     <a className="btn" href={halfHref}>
@@ -288,7 +312,9 @@ export default async function CustomOrderPage({ params, searchParams }) {
                     {status.unsure ? " (We could not reach Stripe to check just now; if you already started it, refresh in a minute.)" : ""}
                   </span>
                 )}
-                {canStartMonthly && !monthlyRunning && status.state !== "off" ? (
+                {canStartMonthly && !monthlyRunning && status.state !== "off" && !payOpen ? (
+                  acceptFirst
+                ) : canStartMonthly && !monthlyRunning && status.state !== "off" ? (
                   <a className="btn" href={payHref}>
                     Start the monthly plan
                   </a>
@@ -298,7 +324,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
             </li>
           </ul>
 
-          <h2>Exhibit A, part 1: what was built</h2>
+          <h2>Exhibit A, part 1: {order.live ? "what was built" : "what we build"}</h2>
           <p>
             Custom Order, prepared for {order.clientLegal}, {order.town}. The site is {order.live ? "live" : "to be published"} at{" "}
             <a href={`https://${order.domain}`} target="_blank" rel="noopener noreferrer">
@@ -444,7 +470,10 @@ export default async function CustomOrderPage({ params, searchParams }) {
             </div>
           ))}
 
-          <h2>Accept</h2>
+          {/* The margin keeps the heading clear of the sticky header when the button above jumps here. */}
+          <h2 id="accept" style={{ scrollMarginTop: 84 }}>
+            Accept
+          </h2>
           <p>
             Typing your name and checking the box forms the agreement, the same way checking out online forms one. You
             will get a copy of the signed record by email, and so will we. That email records the version, the scope,

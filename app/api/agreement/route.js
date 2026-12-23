@@ -3,6 +3,7 @@ import { record, EVENTS } from "@/lib/analytics";
 import { ORDER_TO } from "@/lib/contact";
 import { stripeMode } from "@/lib/stripe";
 import { offlineParts, paidHow } from "@/lib/buildfee";
+import { acceptCookie, acceptPass } from "@/lib/acceptance";
 
 /**
  * Where a Custom Order acceptance lands. Clickwrap, the same mechanism as
@@ -172,6 +173,12 @@ export async function POST(req) {
     return Response.json({ state: "send-failed", record: text });
   }
 
+  // Accepting is what opens the pay buttons (lib/acceptance.js). The link in
+  // the client's copy carries the pass, so it works on any device they open
+  // the email on; the cookie below covers this browser.
+  const pass = acceptPass(order.slug);
+  const page = `https://www.glazedweb.com/agreement/${order.slug}`;
+
   // The client's copy is best-effort but AWAITED: fire-and-forget dies on
   // serverless the moment the response returns.
   try {
@@ -179,7 +186,7 @@ export async function POST(req) {
       to: email,
       replyTo: to,
       subject: `Your signed copy: ${AGREEMENT_VERSION}, ${business}`,
-      text: `This is your record of acceptance. Keep this email.\n\n${text}\n\nThe full terms: ${AGREEMENT_URL}\nPDF copy: ${AGREEMENT_PDF}`,
+      text: `This is your record of acceptance. Keep this email.\n\n${text}\n\nThe full terms: ${AGREEMENT_URL}\nPDF copy: ${AGREEMENT_PDF}\n\nYour agreement page, for payments whenever one is due: ${pass ? `${page}?ok=${pass}` : page}`,
     });
   } catch (err) {
     console.error(`[agreement] acceptance ${a.id} client copy not sent:`, err);
@@ -187,5 +194,6 @@ export async function POST(req) {
 
   // Counted only once Kevin's copy, the countersignature record, is filed.
   record(EVENTS.AGREEMENT_ACCEPTED, { slug: order.slug });
-  return Response.json({ state: "sent" });
+  const cookie = acceptCookie(order.slug);
+  return Response.json({ state: "sent", ok: pass }, { headers: cookie ? { "Set-Cookie": cookie } : {} });
 }

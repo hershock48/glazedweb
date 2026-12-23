@@ -17,7 +17,8 @@ job.
    agreement, build fee, monthly, content received, live on the domain), what
    we need from them, what happens in order.
 4. **Agreement.** `glazedweb.com/agreement/{slug}`, accepted online. Half the
-   build fee to start, half on launch.
+   build fee to start, half on launch. The pay buttons appear only after the
+   agreement is accepted.
 5. **Intake.** Every question at once (see the intake card). Unknowns become
    PLACEHOLDER in the code.
 6. **Build.** Facts in one file, the owner's real logo and photos, the studio

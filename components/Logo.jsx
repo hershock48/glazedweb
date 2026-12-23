@@ -252,7 +252,7 @@ export function OpenSign({ label = "OPEN" }) {
         <path d="M 60 0 L 16 56 M 60 0 L 104 56" stroke="#7F6D5B" strokeWidth="2.5" fill="none" />
       </svg>
       <div className="open-sign-board">
-        <span style={{ fontSize: label.length > 4 ? "13.5px" : "19px" }}>{label}</span>
+        <span style={{ fontSize: label.length > 4 ? "var(--text-ui)" : "var(--text-xl)" }}>{label}</span>
       </div>
     </div>
   );

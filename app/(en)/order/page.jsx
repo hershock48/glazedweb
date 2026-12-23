@@ -269,7 +269,7 @@ export default function OrderPage() {
                 </li>
               </ul>
               <p className="terms-link">
-                Full terms: <Link href="/agreement">glazedweb Service Agreement</Link> (v1.1). It&apos;s two pages and
+                Full terms: <Link href="/agreement">Glazed Web Service Agreement</Link> (v1.1). It&apos;s two pages and
                 written in plain English.
               </p>
             </div>
@@ -298,7 +298,7 @@ export default function OrderPage() {
           {status === "fallback" && (
             <div className="order-note">
               <b>One more tap.</b> Your answers are ready to go in an email. Open it, hit send, and it is with me.
-              <a className="btn" href={fallbackHref} style={{ marginTop: 12, display: "inline-block" }}>
+              <a className="btn" href={fallbackHref} style={{ marginTop: "var(--space-3)", display: "inline-block" }}>
                 Open pre-filled email
               </a>
             </div>
@@ -312,7 +312,7 @@ export default function OrderPage() {
         </form>
       </main>
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </>

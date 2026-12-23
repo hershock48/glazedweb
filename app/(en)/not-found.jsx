@@ -29,7 +29,7 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 // sales line ("Start your order today.") under a 404. Next adds noindex to
 // any 404 response on its own.
 export const metadata = {
-  title: "Page not found | glazedweb",
+  title: "Page not found | Glazed Web",
   description: "That page does not exist on glazedweb.com. The homepage, the menu and recent work are one click away.",
 };
 
@@ -86,7 +86,7 @@ export default function NotFound() {
 
       <DripDivider fill="#FDF6EC" bg="var(--chocolate-2)" />
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </div>

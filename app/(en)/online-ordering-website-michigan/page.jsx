@@ -2,12 +2,12 @@ import ServicePage, { serviceSchema } from "@/components/ServicePage";
 import { PRICING, usd } from "@/lib/pricing";
 
 export const metadata = {
-  title: "Online Ordering Websites for Michigan Restaurants | glazedweb",
+  title: "Online Ordering Websites for Michigan Restaurants | Glazed Web",
   description:
     "Online ordering built into your own website, with no third-party app taking a cut of every order. Custom-built for Michigan restaurants, pizzerias, and food trucks by glazedweb.",
   alternates: { canonical: "/online-ordering-website-michigan" },
   openGraph: {
-    title: "Online Ordering Websites for Michigan Restaurants | glazedweb",
+    title: "Online Ordering Websites for Michigan Restaurants | Glazed Web",
     description:
       "Online ordering built into your own website, with no third-party app taking a cut of every order. Custom-built for Michigan restaurants.",
     type: "website",
@@ -65,7 +65,7 @@ export default function OnlineOrderingMI() {
 
         <h2>What it costs</h2>
         <p>
-          Ordering ships as part of a full glazedweb build. It is one of the things baked into the{" "}
+          Ordering ships as part of a full Glazed Web build. It is one of the things baked into the{" "}
           {usd(PRICING.us.dozen.build)} package on the menu, alongside the site itself, your Google setup, and a
           monthly that covers hosting and edits. There is no percentage commission: a flat 99¢ order fee is added
           at checkout, paid by your customer and shown plainly before they pay. You keep the menu price of

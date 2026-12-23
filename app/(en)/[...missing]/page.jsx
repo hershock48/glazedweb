@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
 // route's own metadata (inherited from the layout) arrived second and won.
 // Seen in a production build on 2026-12-23. Keep both blocks the same.
 export const metadata = {
-  title: "Page not found | glazedweb",
+  title: "Page not found | Glazed Web",
   description: "That page does not exist on glazedweb.com. The homepage, the menu and recent work are one click away.",
 };
 

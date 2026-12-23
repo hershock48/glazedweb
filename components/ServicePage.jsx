@@ -90,7 +90,7 @@ export default function ServicePage({ kicker, title, lead, highlights, related, 
       </main>
 
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </>
@@ -112,7 +112,7 @@ export function serviceSchema({ name, description, url }) {
     provider: {
       "@type": "ProfessionalService",
       "@id": "https://www.glazedweb.com/#business",
-      name: "glazedweb",
+      name: "Glazed Web",
       url: "https://www.glazedweb.com",
     },
   };

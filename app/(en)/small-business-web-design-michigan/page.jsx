@@ -2,11 +2,11 @@ import ServicePage, { serviceSchema } from "@/components/ServicePage";
 import { PRICING, usd } from "@/lib/pricing";
 
 export const metadata = {
-  title: "Small Business Web Design in Michigan | glazedweb",
+  title: "Small Business Web Design in Michigan | Glazed Web",
   description: `Hand-built websites for Michigan small businesses from ${usd(PRICING.us.original.build)}, live in 2 weeks. Custom design, simple pricing, and you own everything: code, content, and domain.`,
   alternates: { canonical: "/small-business-web-design-michigan" },
   openGraph: {
-    title: "Small Business Web Design in Michigan | glazedweb",
+    title: "Small Business Web Design in Michigan | Glazed Web",
     description: `Hand-built websites for Michigan small businesses from ${usd(PRICING.us.original.build)}, live in 2 weeks. Custom design, simple pricing, and you own everything.`,
     type: "website",
     url: "https://www.glazedweb.com/small-business-web-design-michigan",
@@ -46,7 +46,7 @@ export default function SmallBusinessWebDesignMI() {
           other businesses in town. We build from scratch around yours.
         </p>
 
-        <h2>How glazedweb works</h2>
+        <h2>How Glazed Web works</h2>
         <p>
           Pick a flavor from the menu and tell us about your business. We design your homepage first and show you.
           You react, we adjust, nothing lands as a surprise. Then we build the real thing while you watch progress on

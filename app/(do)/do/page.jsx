@@ -288,7 +288,7 @@ export default function HomeDO() {
               measures 4.78 and passes AA only unfaded. The 0.85 opacity this
               paragraph first shipped with put all three elements below 4.5,
               and the auditor caught it. */}
-          <p style={{ fontSize: 14, marginTop: 22, marginBottom: 0 }}>
+          <p style={{ fontSize: "var(--text-ui)", marginTop: "var(--space-6)", marginBottom: 0 }}>
             Angel: {WHATSAPP_DO_DISPLAY} · ¿Prefieres el estudio en EE. UU.? Kevin:{" "}
             <a
               href={waLink(WHATSAPP_US, "Hi Kevin, I'd like a website for my business in the Dominican Republic.")}
@@ -316,7 +316,7 @@ export default function HomeDO() {
                   glazed<span>web</span>
                 </span>
               </div>
-              <p style={{ marginTop: 14, fontSize: 13.5, maxWidth: 260, lineHeight: 1.6 }}>
+              <p style={{ marginTop: "var(--space-4)", fontSize: "var(--text-ui)", maxWidth: 260, lineHeight: 1.6 }}>
                 Páginas web artesanales para negocios. Horneadas en Michigan, servidas calientes en República
                 Dominicana.
               </p>
@@ -330,13 +330,13 @@ export default function HomeDO() {
               </div>
               <div className="col">
                 <b>Contacto</b>
-                <span style={{ display: "block", color: "#A6907F", fontSize: 14, marginBottom: 8 }}>
+                <span style={{ display: "block", color: "#A6907F", fontSize: "var(--text-ui)", marginBottom: "var(--space-2)" }}>
                   República Dominicana
                 </span>
                 <a href={waAngel("Hola Angel, quiero información para hacer la página web de mi negocio.")}>
                   Angel · {WHATSAPP_DO_DISPLAY}
                 </a>
-                <span style={{ display: "block", color: "#A6907F", fontSize: 14, margin: "12px 0 8px" }}>
+                <span style={{ display: "block", color: "#A6907F", fontSize: "var(--text-ui)", margin: "var(--space-3) 0 var(--space-2)" }}>
                   EE. UU.
                 </span>
                 <a href={waLink(WHATSAPP_US, "Hi Kevin, I'd like a website for my business in the Dominican Republic.")}>
@@ -347,7 +347,7 @@ export default function HomeDO() {
             </div>
           </div>
           <div className="foot-bottom">
-            <span>© 2026 glazedweb. Todos los derechos reservados.</span>
+            <span>© 2026 Glazed Web. Todos los derechos reservados.</span>
             <span>Páginas web, frescas todos los días.</span>
           </div>
         </div>

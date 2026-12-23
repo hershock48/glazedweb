@@ -10,7 +10,7 @@ import { AVAILABILITY, SESSIONS, slotGrid } from "@/lib/schedule";
 // timezone, labelled, because a proposal reader may be in Kampala or Santo
 // Domingo and a silent conversion is how somebody dials in an hour late.
 export const metadata = {
-  title: "Book a call | glazedweb",
+  title: "Book a call | Glazed Web",
   description:
     "Pick a time and Kevin confirms by email with the meeting link. An intro call or a project walkthrough, built on our own scheduler, not a rented one.",
   alternates: { canonical: "/schedule" },
@@ -138,7 +138,7 @@ export default function SchedulePage() {
       </main>
 
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
 

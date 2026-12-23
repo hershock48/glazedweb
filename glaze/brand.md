@@ -146,10 +146,11 @@ to the flagged element ships the fault again on the next page.
 | Display | Bricolage Grotesque | Headings, the wordmark, buttons, prices, the numbered discs |
 | Body | Hanken Grotesk | Everything else |
 
-Both are loaded in `lib/fonts.js` through `next/font/google`, so they are
-downloaded during the build and served from glazedweb.com. The reasoning for the
-pair, and the six candidates that lost, is in the comment at the top of that
-file. The system stack stays behind both as the fallback.
+The two font files are in the repo at `app/fonts/` and load through
+`next/font/local` in `lib/fonts.js`, so they are served from glazedweb.com and
+a build downloads nothing. The reasoning for the pair, and the six candidates
+that lost, is in the comment at the top of that file. The system stack stays
+behind both as the fallback.
 
 Before that the site ran on the system stack alone, on the argument that it
 loads in zero bytes and cannot fail. The cost was that the wordmark and every
@@ -192,7 +193,7 @@ overlay) are positions and stay as written.
 
 These two scales belong to the studio's own site. A client site sets its own.
 
-**Client sites get their own faces**, chosen for the business, and they are
+**Client sites get their own faces**, chosen for the business, and most are
 self-hosted at build time via `next/font/google`. That is not a rented
 dependency: Next downloads the files during the build and serves them from the
 site's own origin, so there is no runtime request to Google and nothing breaks if

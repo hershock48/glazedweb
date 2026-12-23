@@ -34,7 +34,8 @@ nothing can be downloaded.
 
 - `next/font/google` downloads the font during the build. Offline, a build
   with a new Google font fails. Use a font already in the repo with
-  `next/font/local`, or the system font stack.
+  `next/font/local`, or the system font stack. The studio site does this:
+  its two fonts are files in `app/fonts/`, loaded in `lib/fonts.js`.
 - `npm install` needs the internet. Offline, try `npm install --offline`,
   which only works for packages already in the npm cache. Otherwise copy
   `node_modules` from a repo with the same versions.

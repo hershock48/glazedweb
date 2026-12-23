@@ -24,8 +24,13 @@ credit), and the look of a client's site (palette and type).
 | cream-2 | #FFFDF8 | Cards and raised panels. |
 | taupe | #7F6D5B | Secondary small text. |
 
-- The studio site uses the system font stack, no web font. Weight 800 and
-  tight letter spacing do the display work.
+- The studio site has two typefaces (since 2026-12-23): Bricolage Grotesque
+  for headings, the wordmark, buttons and prices, and Hanken Grotesk for
+  everything else. The files are in the repo at `app/fonts/` and load through
+  `lib/fonts.js`. Before that it used the system font stack.
+- Font sizes and spacing on the studio site come from two scales, as tokens
+  at the top of `app/globals.css` (`--text-xs` to `--text-d1`, `--space-1`
+  to `--space-24`). Use a token. Never write a px size or a px gap in a rule.
 - The footer credit on client sites says "Double Dipped by Glazed Web". Use
   "Baked by Glazed Web" where a donut joke would land wrong, such as a firm
   where people decide on serious money. Never "Designed and built by", "Made

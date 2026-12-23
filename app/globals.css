@@ -29,8 +29,8 @@
        two tones. A 7.7% darkening; nobody will see it as a brand change. */
     --taupe: #7F6D5B;
 
-    /* TYPE. Two faces, both self-hosted at build time by next/font (lib/fonts.js),
-       so nothing is fetched from a font host when a page loads. The system stack
+    /* TYPE. Two faces, both files in app/fonts/ and loaded by lib/fonts.js, so
+       nothing is fetched from a font host, at build time or when a page loads. The system stack
        stays behind each as the fallback. Until 2026-12-23 the site ran on the
        system stack alone, which made the wordmark and every headline Segoe UI on
        Windows and San Francisco on a Mac: two different studios. */

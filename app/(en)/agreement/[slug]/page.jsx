@@ -77,6 +77,14 @@ export default async function CustomOrderPage({ params, searchParams }) {
   // words rather than printing "$0: paid", which reads like a bug.
   const noBuild = order.buildFee === 0;
   /*
+    A build fee on hold (The Linden, Kevin 2026-12-22): the lounge is new, so
+    the fee waits for a look at the business in three to six months and only
+    the monthly is charged until then. `buildFeeHold` is the sentence that
+    says so; while it is set and nothing is paid, the row shows it and offers
+    no build button. Delete the field from the order when the fee comes due.
+  */
+  const hold = !buildPaid && !buildHalf && !noBuild && typeof order.buildFeeHold === "string" ? order.buildFeeHold : null;
+  /*
     How the fee is split. Two parts (half to start, half at launch) unless
     the order says otherwise: Ruin the Party pays in three, the first the
     day the site goes live (2026-10-03). `order.schedule` is the sentence
@@ -109,7 +117,9 @@ export default async function CustomOrderPage({ params, searchParams }) {
     starts the day the site is live whatever the build fee's state (Ruin the
     Party, whose build fee is paid in thirds after launch; Kevin, 2026-10-03).
   */
-  const canStartMonthly = (buildPaid || order.monthlyFromLaunch === true) && order.live === true;
+  // `monthlyNow` is the other exception: the plan may start today, before the
+  // build is paid and before launch (The Linden, whose build fee is on hold).
+  const canStartMonthly = ((buildPaid || order.monthlyFromLaunch === true) && order.live === true) || order.monthlyNow === true;
   /*
     One-time lines on the first monthly payment (Cascarelli's first year of the
     domain, 2026-12-06). The card form shows the larger first amount, so the
@@ -138,6 +148,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
 
   let payNote = null;
   if (sp.pay === "cancelled") payNote = "No charge was made. The button is here whenever you are ready.";
+  if (sp.pay === "held") payNote = "The build fee is on hold, so the card page was not opened and nothing was charged.";
   if (sp.pay === "failed") payNote = `The card page could not be opened just now. Try again in a minute, or email ${CONTACT_EMAIL}.`;
   if (sp.pay === "paid") payNote = "The build fee is already paid; nothing more is owed on it.";
   if (sp.pay === "running") payNote = "Your monthly plan is already running, so a second one was not started. The build fee is paid on its own, with the buttons here.";
@@ -195,7 +206,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
               <div>
                 <b>
                   {noBuild ? "No build fee" : `Build fee, ${money(order.buildFee)}`}
-                  {noBuild ? "" : buildPaid ? ": paid" : buildHalf ? (n === 2 ? ": half paid" : `: ${build.count} of ${n} paid`) : ""}
+                  {noBuild ? "" : buildPaid ? ": paid" : buildHalf ? (n === 2 ? ": half paid" : `: ${build.count} of ${n} paid`) : hold ? ": on hold" : ""}
                   {!buildPaid && build.mode === "test" ? <span className="agr-mode">test mode</span> : null}
                 </b>
                 {noBuild ? (
@@ -210,6 +221,8 @@ export default async function CustomOrderPage({ params, searchParams }) {
                       ? `Half paid, ${money(build.paid)}${howWhen}. The balance, ${money(build.remaining)}, is due at launch${cardOff ? "; we invoice it." : ", from the same button below whenever you are ready."}`
                       : `${money(build.paid)} paid so far (${build.count} of ${n}), the last on ${niceDate(build.when)}. ${money(build.remaining)} to come, ${schedule}; ${cardOff ? "we invoice each one." : `the next ${word} is the button below.`}`}
                   </span>
+                ) : hold ? (
+                  <span>{hold}</span>
                 ) : build.state === "off" ? (
                   <span>Due on acceptance. We invoice it, {schedule}; nothing is owed until the invoice arrives.</span>
                 ) : (
@@ -228,7 +241,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
                       </a>
                     </span>
                   )
-                ) : !buildPaid && build.state !== "off" ? (
+                ) : !buildPaid && !hold && build.state !== "off" ? (
                   <span className="agr-btns">
                     <a className="btn" href={halfHref}>
                       {firstLabel}
@@ -251,7 +264,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
                 {monthlyRunning ? (
                   <span>
                     Started {niceDate(status.since)}. Charged to your card on the same day each month. Stop it any time
-                    with thirty days&rsquo; notice, and the site stays yours.
+                    with thirty days&rsquo; notice{hold ? "" : ", and the site stays yours"}.
                     {status.pastDue ? " The last payment did not go through; Stripe will retry and email you." : ""}
                   </span>
                 ) : !canStartMonthly ? (
@@ -337,6 +350,8 @@ export default async function CustomOrderPage({ params, searchParams }) {
                       ? n === 2
                         ? `Half paid, ${money(build.paid)}. The balance, ${money(build.remaining)}, is due at launch.`
                         : `${money(build.paid)} paid (${build.count} of ${n}). ${money(build.remaining)} to come, ${schedule}`
+                      : hold
+                        ? hold
                       : n === 2
                         ? "Due on acceptance: half to start and half at launch, or in full, by card above or invoiced separately."
                         : `In ${n} payments of ${money(each)}: ${schedule} By card above or invoiced separately.`}
@@ -346,14 +361,16 @@ export default async function CustomOrderPage({ params, searchParams }) {
                 <td>Monthly service fee</td>
                 <td>
                   {money(order.monthly)} a month,{" "}
-                  {order.live
+                  {order.monthlyNow && !order.live
+                    ? "starting the day you start it above."
+                    : order.live
                     ? order.monthlyFromLaunch
                       ? "from the day the site went live, started above."
                       : "starting the day you start it above."
                     : order.monthlyFromLaunch
                       ? "starting the day the site is live on your domain; we send you the link then."
                       : "starting once the build fee is paid in full and the site is live on your domain; we send you the link then."}{" "}
-                  {order.monthlyCovers} Month to month; thirty days&rsquo; notice ends it, and the site stays yours.
+                  {order.monthlyCovers} Month to month; thirty days&rsquo; notice ends it{hold ? "" : ", and the site stays yours"}.
                   {firstExtras
                     ? ` The first payment also carries ${firstExtras}, so the first payment is ${money(firstTotal)} and every payment after it is ${money(order.monthly)}.`
                     : ""}
@@ -448,8 +465,8 @@ export default async function CustomOrderPage({ params, searchParams }) {
             contactTitle={order.contactTitle}
             email={order.email}
             payHref={canStartMonthly && !monthlyRunning && status.state !== "off" ? payHref : null}
-            buildHref={!buildPaid && !buildHalf && build.state !== "off" ? buildHref : null}
-            halfHref={!buildPaid && build.state !== "off" ? halfHref : null}
+            buildHref={!buildPaid && !buildHalf && !hold && build.state !== "off" ? buildHref : null}
+            halfHref={!buildPaid && !hold && build.state !== "off" ? halfHref : null}
             halfAmount={money(nextDue)}
             balance={buildHalf}
             parts={n}

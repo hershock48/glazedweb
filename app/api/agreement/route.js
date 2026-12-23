@@ -35,6 +35,11 @@ function offlineNote(order) {
     : `, ${money(paid)} of it paid before acceptance (${each}); ${money(order.buildFee - paid)} still owed`;
 }
 
+/** A build fee on hold (order.buildFeeHold), in the page's own sentence. */
+function holdNote(order) {
+  return typeof order.buildFeeHold === "string" && order.buildFeeHold ? `, on hold. ${order.buildFeeHold.replace(/\.$/, "")}` : "";
+}
+
 function recordText(order, a) {
   return [
     `AGREEMENT ACCEPTED`,
@@ -55,7 +60,7 @@ function recordText(order, a) {
     ``,
     order.buildFee === 0
       ? `  Build fee: none. The site was built and launched at no charge; nothing is owed on it.`
-      : `  Build fee ${money(order.buildFee)}${order.buildFeePaid ? ", paid in full before acceptance; nothing further owed on it" : offlineNote(order)}${!order.buildFeePaid && order.installments > 2 ? `, in ${order.installments} payments of ${money(Math.round(order.buildFee / order.installments))}: ${order.schedule || ""}` : ""}.`,
+      : `  Build fee ${money(order.buildFee)}${order.buildFeePaid ? ", paid in full before acceptance; nothing further owed on it" : offlineNote(order) || holdNote(order)}${!order.buildFeePaid && order.installments > 2 ? `, in ${order.installments} payments of ${money(Math.round(order.buildFee / order.installments))}: ${order.schedule || ""}` : ""}.`,
     `  Monthly service fee ${money(order.monthly)}, month to month, ${order.monthlyFromLaunch ? "from the day the site is live on the client's domain, " : ""}started by the client on glazedweb.com.`,
     /* One-time lines on the first payment, when the order has any, in the page's words. */
     ...(firstInvoicePhrase(order)

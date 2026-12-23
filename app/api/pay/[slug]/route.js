@@ -43,6 +43,9 @@ export async function GET(req, { params }) {
   const what = new URL(req.url).searchParams.get("what");
   const kind = what === "build" || what === "both" ? what : what === "half" || what === "part" ? "part" : "monthly";
   if (!stripeKey()) return Response.redirect(`${back}?pay=off&what=${kind}`, 303);
+  // A build fee on hold (order.buildFeeHold) is not for sale: the page shows no
+  // button, and a typed or stale link must not charge what was agreed to wait.
+  if (kind !== "monthly" && order.buildFeeHold && !order.buildFeePaid) return Response.redirect(`${back}?pay=held&what=${kind}`, 303);
   try {
     if (kind !== "monthly") {
       const status = await buildStatus(order);

@@ -26,7 +26,9 @@ It also carries **client** artwork: `BeANumberMark`, `ChismChicken`, `ChismEgg`
 (`ChismEggs` went with the Chism card on 2026-10-28; DeVine's card uses their
 logo file from `public/work/` instead). That is a smell worth naming rather than tidying blind: those are
 other businesses' marks sitting in the studio's logo file, and they are there
-because the work cards on the homepage animate them. Leave them, but do not add
+because the work cards on the homepage used to animate them. The cards became
+screenshots of the live sites on 2026-12-23 (`components/WorkCase.jsx` says
+why), so nothing imports these marks now. Leave them, but do not add
 to the pile without deciding where client artwork should live.
 
 ### Geometry, measured rather than declared

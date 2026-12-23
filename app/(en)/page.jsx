@@ -1,6 +1,7 @@
 "use client";
 
-import { LogoDefs, Mark, AnimatedMark, DripDivider, HeroDrip, OpenSign, BeANumberMark } from "@/components/Logo";
+import { LogoDefs, Mark, AnimatedMark, DripDivider, HeroDrip, OpenSign } from "@/components/Logo";
+import { WorkCase } from "@/components/WorkCase";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { PRICING, usd, num } from "@/lib/pricing";
 import { useHomeEffects } from "@/components/homeEffects";
@@ -228,111 +229,17 @@ export default function Home() {
             Straight from the shop.
           </h2>
           <p className="sec-sub">Recent work, and room in the case for yours.</p>
-          <div className="work-grid">
-            {/* DeVine's Flowers & Botanicals. Took Chism's place in the case
-                on 2026-10-28. The mark is their real logo, copied from
-                public/img/brand/logo-sm.webp in the devine repo, and the
-                ground is their --paper (#faf7f1) so it sits the way it does on
-                their own site. If they change the logo, re-copy that file. */}
-            <a
-              id="devine-card"
-              className="wcard reveal"
-              href="https://devinesflowersandbotanicals.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div className="thumb" style={{ background: "#faf7f1" }}>
-                <img
-                  className="devine-logo"
-                  src="/work/devine-logo.webp"
-                  alt=""
-                  width="240"
-                  height="149"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </div>
-              <div className="meta">
-                <b>DeVine&apos;s Flowers &amp; Botanicals</b>
-                <span>Florist · Marshall, MI</span>
-              </div>
-            </a>
-            {/* Copper Athletic Club. Points at their own domain since the
-                site went live on copperac.com; it used to point at the demo on
-                copperac.glazedweb.com and say "in progress". Palette and the
-                proof line are theirs. */}
-            <a
-              id="cac-card"
-              className="wcard reveal"
-              href="https://copperac.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div
-                className="thumb"
-                style={{
-                  background: "linear-gradient(150deg,#191919,#0d0d0d)",
-                  color: "#e8e2d8",
-                  flexDirection: "column",
-                  gap: 0,
-                }}
-              >
-                <span className="cac-glow" aria-hidden="true" />
-                <span className="cac-lockup">
-                  <span className="cac-word">COPPER</span>
-                  <span className="cac-sub">ATHLETIC CLUB</span>
-                </span>
-                <span className="cac-rule" aria-hidden="true" />
-                {/* Kept in sync with SITE.tvCount in the copperac repo by hand,
-                    because this card cannot import from there. It has now been
-                    14 (mine, invented), 9, and 7. If it changes again, the other
-                    two places are that constant and copperac's own share card,
-                    public/og/home.jpg. "EST. 2013" was dropped for good:
-                    Copper's Facebook avatar reads "est. 2018" and their site
-                    states no year, so we were publishing a likely-wrong
-                    founding date for a client on our own portfolio. */}
-                {/* Was "7 TVS · 0 TREADMILLS". Retired at the owner's request on
-                    the Copper site itself, and this card kept publishing it,
-                    which is the portfolio-card-in-another-repo failure the
-                    README warns about. This is their own sentence, compressed:
-                    "Every wall is memorabilia and every screen dedicated to
-                    sports." Two counts nobody could verify become two claims
-                    that are true on every night of the year. */}
-                <span className="cac-spec">EVERY WALL · EVERY SCREEN</span>
-              </div>
-              <div className="meta">
-                <b>Copper Athletic Club</b>
-                <span>Sports bar · Marshall, MI</span>
-              </div>
-            </a>
-            <a
-              id="ban-card"
-              className="wcard reveal"
-              href="https://www.beanumber.org"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div
-                className="thumb"
-                style={{
-                  background: "linear-gradient(160deg,#1E1B17,#0d0d0d)",
-                  color: "#FFF8F0",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                <BeANumberMark size={54} style={{ color: "#D4A843" }} className="ban-logo" />
-                <span className="ban-counter" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-1px" }}>
-                  № <span id="ban-num">001</span>
-                </span>
-                <span style={{ fontSize: 10.5, letterSpacing: ".22em", opacity: 0.8 }}>EVERY NUMBER IS A CHILD</span>
-              </div>
-              <div className="meta">
-                <b>Be A Number International</b>
-                <span>Nonprofit · child sponsorship · beanumber.org</span>
-              </div>
-            </a>
-          </div>
+          {/* The cards are pictures of each client's live homepage. They are
+              built in components/WorkCase.jsx so this page and /do cannot
+              drift; only the words under each name live here. */}
+          <WorkCase
+            altLead="Homepage of"
+            kinds={{
+              devine: "Florist · Marshall, MI",
+              copperac: "Sports bar · Marshall, MI",
+              beanumber: "Nonprofit · child sponsorship · beanumber.org",
+            }}
+          />
         </div>
       </section>
 

@@ -4,9 +4,9 @@ import { useEffect } from "react";
 
 // Every scroll effect on the homepage, shared by the English page at / and the
 // Dominican page at /do. The two pages carry different copy but must behave
-// identically, and four hand-tuned effects duplicated across two files is how
+// identically, and three hand-tuned effects duplicated across two files is how
 // they'd drift apart. Both pages render the same ids and classes these hooks
-// look for (#ban-card, #menu, #process, .reveal), so the hook
+// look for (#menu, #process, .reveal), so the hook
 // binds by document query and neither page passes anything in.
 export function useHomeEffects() {
   useEffect(() => {
@@ -23,40 +23,6 @@ export function useHomeEffects() {
     );
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
-
-  // Be A Number work card: the shirt number rolls as you scroll:
-  // every number is a child, so the card cycles through them (001–052).
-  useEffect(() => {
-    const card = document.getElementById("ban-card");
-    const num = document.getElementById("ban-num");
-    if (!card || !num) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = card.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)));
-      const s = String(1 + Math.round(p * 51)).padStart(3, "0");
-      if (num.textContent !== s) {
-        num.textContent = s;
-        const wrap = num.parentElement;
-        wrap.classList.remove("tick");
-        void wrap.offsetWidth; // restart the pulse animation
-        wrap.classList.add("tick");
-      }
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
   }, []);
 
   // Menu prices: each one counts down from its market anchor SEPARATELY, as

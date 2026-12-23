@@ -122,10 +122,31 @@ word patterns put up two). On 2026-12-18, with 29 books and Wikipedia on the she
 it was 55 of 58 emergencies, and the three it missed have their own patterns now.
 
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
-library, with its word index beside it. `glazed books` lists them,
-`glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it arrived
-whole and indexes it (names are at download.kiwix.org/zim). About 100,000 pages
-index in two minutes. To remove one, close the window and delete both files.
+library, with its word index beside it (`<name>.v3.db`). `glazed books` lists
+them, `glazed books add ifixit/ifixit_en_all_2026-12` downloads one, checks it
+arrived whole and indexes it (names are at download.kiwix.org/zim). About 100,000
+pages index in three minutes, and the full Wikipedia takes about four and a half
+hours. To remove one, close the window and delete both files.
+
+**How it finds a page.** It searches your own words every time, beside the
+searches the AI writes. It also tries your words against the other names the
+encyclopedias keep for their pages, so "heart attack" opens the page the book
+calls Myocardial infarction and "Zoloft" opens Sertraline. Before the AI chooses
+pages it is shown the part of each one that has your words in it.
+
+**Scanned books.** Some of the manuals are photographs of printed pages. Those
+are read by machine when the book is indexed, and the answer and the page link
+both say "scanned page". A machine misreads a digit now and then, so check any
+number from a scanned page against the page itself.
+
+**British medicine pages.** The NHS medicines book was written for Britain,
+where the same medicine is sold in other strengths. The AI is told to give the
+dose in milligrams and send you to the strength printed on your own bottle.
+
+**When the index changes shape.** The number in the index's name goes up, and
+`glazed books` builds the new ones beside the old. The old ones are left alone
+until `glazed books sweep` is run, which deletes them. `glazed books` says how
+many there are and how much room they take.
 
 ## On a day with no internet
 
@@ -203,6 +224,12 @@ that one repo. A branch that is not merged comes down only when someone runs
 graphics card cannot train a model this size well. A rule trained in stays
 in after you change your mind, where a lesson is one line to edit. And
 Anthropic's terms restrict using Claude's writing to train other AI models.
+
+Looked at again on 2026-12-19. Training cannot teach it facts: a fact it can
+look up in a book beats a fact trained in, and training facts in makes a model
+make up more. The one thing training could add is your own voice, and that needs
+75 to 100 emails you wrote yourself. None are saved yet. So the order is: use
+it, fix its drafts with **Edit it myself**, and say "learn from my drafts".
 
 ## Three things that keep the drafts good
 
@@ -352,6 +379,9 @@ three times:
      maps and coding docs we built in September on its own branch. It was
      never merged and has nothing on it, because it waits on the 2 TB drive.
      Without it there is no research and no looking anything up.
+     Since 2026-12-18 that is half fixed: 29 reference books, Wikipedia and
+     the maps among them, are in `<kit>/books` and Ask anything reads them.
+     The coding docs are still missing.
 2. **Fonts.** A site that loads a Google font downloads it when it builds.
    With no internet, a build that adds a new font fails. The code card tells
    the model to use fonts already in the project.

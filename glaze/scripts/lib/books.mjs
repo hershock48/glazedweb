@@ -1,15 +1,22 @@
 /**
  * The offline books: finding the right page in them, with no internet and nothing to
  * install. Each book is a ZIM file from the Kiwix library in <kit>/books. Reading one
- * is lib/zim.mjs; this builds a word index beside it (<book>.db, SQLite's own full-text
- * search, which Node carries) and looks things up.
+ * is lib/zim.mjs; this builds a word index beside it (<book>.v3.db, SQLite's own
+ * full-text search, which Node carries) and looks things up.
  *
  * The index holds the words and where they are, not the text: a page is read out of the
  * book again when it is wanted, so the index stays small. PDFs are the exception. Their
  * text is slow to get out, so it is kept.
  *
- *   indexBook(file, say)                    build <file>.db (minutes, once)
- *   const lib = openLibrary(dir)            lib.books, lib.search(["words", ...], 12)
+ * A passage is found again by cutting its page afresh and taking piece number n. So any
+ * change to how a page is cut (sectionsOf, passagesOf, cut) must raise FORMAT, or the old
+ * indexes point at the wrong text. The number is in the file name: an index built the old
+ * way is left alone, and the chat window on the old code keeps working until the new one
+ * is built.
+ *
+ *   indexBook(file, say)                    build <file>.v3.db (minutes, once)
+ *   const lib = openLibrary(dir)            lib.books, lib.unread, lib.search(["words", ...], 12)
+ *   oldIndexes(dir)                         index files nothing reads any more
  * Tests: node --test glaze/scripts/lib/books.test.mjs
  */
 import fs from "node:fs";
@@ -19,8 +26,11 @@ import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { openZim } from "./zim.mjs";
 
-const FORMAT = 2; // raise when the index changes shape, and old ones are built again
+const FORMAT = 3; // raise when the index changes shape or a page is cut another way
 const CHUNK = 1500; // characters in a passage: a few paragraphs, one subject
+// A section this short does not stand alone. It was thrown away until 2026-12-22, and one
+// repair guide in five lost a step that way ("Remove both interconnect cables.").
+const SHORT = 40;
 // In a medical library, and not medicine: it answers questions with nonsense, in earnest.
 const LEAVE_OUT = /tongue diagnosis/i;
 // Lines that would hurt him. Three Wikibooks pages on soap say to put vinegar on a lye burn
@@ -36,21 +46,46 @@ const plainEntities = (s) =>
     return c > 31 && c < 0x110000 ? String.fromCodePoint(c) : " ";
   });
 
-/** A web page as [{ head, text }], one for each heading. */
+/** A web page as [{ head, leaf, text }], one for each heading. `leaf` is the heading
+ *  itself and `head` the way down to it, "Treatment > Surgery": a passage under "Dose"
+ *  says nothing about whose dose until the heading above it is read too. */
 export function sectionsOf(html) {
   const body = html
     .replace(/<(script|style|noscript|svg|nav|head|footer|button|select|math)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<sup\b[^>]*class="[^"]*reference[^"]*"[\s\S]*?<\/sup>/gi, "");
-  const out = [];
-  let head = "";
+    .replace(/<sup\b[^>]*class="[^"]*reference[^"]*"[\s\S]*?<\/sup>/gi, "")
+    // "2 Answers" carries its count again in a span no reader sees.
+    .replace(/<span\b[^>]*style="[^"]*display:\s*none[^"]*"[^>]*>[^<]*<\/span>/gi, "");
+  const out = [], trail = [];
+  let head = "", leaf = "";
   for (const part of body.split(/(<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>)/i)) {
-    const clean = plainEntities(part.replace(/<\/(?:p|li|tr|div|dd|dt|table|ul|ol|h[1-6]|section|blockquote)>|<br\s*\/?>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^>]+>/g, ""))
+    // A tag ends at its own ">", not at one inside a quoted value: iFixit writes
+    // class="[&>*:first-child]:pt-0", and the rest of the tag came out as words.
+    const clean = plainEntities(part.replace(/<\/(?:p|li|tr|div|dd|dt|table|ul|ol|h[1-6]|section|blockquote)>|<br\s*\/?>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").replace(/<\/?[a-z!](?:"[^"]*"|'[^']*'|[^'">])*>/gi, "").replace(/<[^>]+>/g, ""))
       .replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n[\s|]*/g, "\n").trim();
-    if (/^<h[1-6]/i.test(part)) head = clean.replace(/\s+/g, " ");
-    else if (clean.length > 40 && !/^(?:references|see also|external links|further reading|notes|bibliography)$/i.test(head)) out.push({ head, text: clean });
+    const level = Number(part.match(/^<h([1-6])/i)?.[1]);
+    if (level) {
+      trail.length = level - 1;
+      trail[level - 1] = leaf = clean.replace(/\s+/g, " ");
+      // The first heading is the page's own name, which every passage carries already.
+      head = trail.slice(1).filter(Boolean).join(" > ") || trail[0] || "";
+    } else if (clean && !/^(?:references|see also|external links|further reading|notes|bibliography)$/i.test(leaf)) out.push({ head, leaf, text: clean });
   }
   return out;
+}
+
+/** A Q&A page with a heading over each answer that says how it was voted. An answer voted
+ *  below zero reached the AI as a bare number with nothing to say what it was. Headings
+ *  people typed inside their posts become plain lines, so the answer keeps its label. */
+function withAnswers(html) {
+  let own = 0; // the page's own heading keeps its opening and its closing tag
+  return html
+    .replace(/<(\/?)h([1-6])\b/gi, (m, end, n) => (n === "1" && own < 2 ? (own++, m) : `<${end}p`))
+    .replace(/<div\b[^>]*\bclass="answer\b[^"]*"[^>]*>/gi, (tag) => {
+      const score = Number(tag.match(/data-score="(-?\d+)"/)?.[1] ?? NaN);
+      const said = [Number.isFinite(score) ? `${score} vote${Math.abs(score) === 1 ? "" : "s"}` : "", /accepted-answer/.test(tag) ? "the asker took this one" : "", score < 0 ? "voted down" : ""].filter(Boolean).join(", ");
+      return `<h2>Answer${said ? ` (${said})` : ""}</h2>${tag}`;
+    });
 }
 
 /** Cut to passages of about CHUNK characters, at a line break or the end of a sentence. */
@@ -70,14 +105,59 @@ export function cut(text, size = CHUNK) {
 
 /** Passages of about CHUNK characters. Short sections in a row are kept together: a repair
  *  guide is thirty steps of two lines each, and one step alone answers nothing. */
-export function passagesOf(html) {
+export function passagesOf(html, kind = {}) {
+  const named = (s) => `${s.leaf ? `${s.leaf}: ` : ""}${s.text}`;
+  // A section too short to stand alone joins the one before it, or waits for the next.
+  const sections = [];
+  let held = null;
+  for (const s of sectionsOf(kind.qa ? withAnswers(html) : html)) {
+    if (s.text.length > SHORT) {
+      sections.push(held ? { ...s, text: `${named(held)}\n${s.text}` } : s);
+      held = null;
+    } else if (sections.length) sections.at(-1).text += `\n${named(s)}`;
+    // A few words above the first heading are a menu ("Questions Tags Users About").
+    else if (s.leaf) held = held ? { ...held, text: `${held.text}\n${named(s)}` } : s;
+  }
+  if (held && held.text.length > SHORT) sections.push(held);
   const out = [];
-  for (const s of sectionsOf(html)) {
+  for (const s of sections) {
     const last = out.at(-1);
-    if (last && last.body.length + s.text.length < CHUNK) last.body += `\n${s.head ? `${s.head}: ` : ""}${s.text}`;
+    if (last && last.body.length + s.text.length < CHUNK) last.body += `\n${named(s)}`;
     else out.push(...cut(s.text).map((body) => ({ head: s.head, body })));
   }
   return out;
+}
+
+/** What kind of book a file is, from its name. */
+export function kindOf(file) {
+  const name = path.basename(file);
+  return {
+    // A map's pages are place names that open the map. It goes on the shelf to open, and
+    // into no search: 46,000 town names would crowd out every real answer about a town.
+    map: name.startsWith("maps_"),
+    // A Q&A book is mostly people's profiles and lists of questions. Only the questions,
+    // with their answers, are worth reading.
+    qa: /stackexchange\.com_/.test(name),
+    // Half of iFixit's pages are member profiles, and 23,000 more are parts for sale.
+    leave: /^ifixit_/.test(name) ? /^(?:User|Item|Store|Tools|home|about-us)(?:\/|$)/ : null,
+    // Books that come in many languages at once. Appropedia was 40% translations, and
+    // Ready.gov had 870 passages he could read against 7,563 he could not.
+    tongues: /^(?:appropedia|ready\.gov|energypedia)_/.test(name),
+    // Written for British shelves: the same medicine comes in other strengths here.
+    british: /^nhs\.uk_/.test(name),
+  };
+}
+
+const ENGLISH = new Set("the and of to is in that for with you are or be on it as this by from at".split(" "));
+/** Is this text in English? One word in five of English prose is from this short list, and
+ *  under one in twenty of Spanish, French or German is. A table of numbers and names
+ *  fails too, and loses nothing. Too short to tell counts as English. */
+export function english(text) {
+  const some = text.slice(0, 20000), words = some.toLowerCase().match(/\p{L}+/gu) || [];
+  if (words.length < 60) return true;
+  const letters = some.match(/\p{L}/gu) || [];
+  if (letters.filter((c) => c < "\u0250").length / letters.length < 0.7) return false;
+  return words.filter((w) => ENGLISH.has(w)).length / words.length >= 0.05;
 }
 // The LibreTexts books are an app. index/page_N is an empty page that sends the browser
 // into it, and the words are in content/page_content_N.json as { htmlBody }.
@@ -103,20 +183,66 @@ export function appPage(z, e, root) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base href="${esc(root)}"><title>${title}</title><style>body{max-width:46em;margin:2em auto;padding:0 1em;font:17px/1.6 system-ui,sans-serif;color:#222}img{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body><h1>${title}</h1>${htmlOf(z, e)}</body></html>`;
 }
 
-const dbOf = (file) => file.replace(/\.zim$/, ".db");
+const dbOf = (file) => file.replace(/\.zim$/, `.v${FORMAT}.db`);
 const meta = (z, key) => {
   const e = z.find(`M/${key}`);
   return e ? z.read(e).toString("utf8").trim() : "";
 };
 
-/** Git for Windows brings pdftotext, and every machine the kit runs on has Git. */
-function pdfPages(bytes) {
+// Windows reads print off a picture of a page with what it has built in: nothing to
+// install, about a third of a second a page. One line each, because PowerShell takes
+// them from standard input as if they were typed. The file and the pages come in the
+// environment, so no name is ever part of a command.
+const READ_SCAN = [
+  "$ErrorActionPreference='Stop'",
+  "[Console]::OutputEncoding=[Text.Encoding]::UTF8",
+  "Add-Type -AssemblyName System.Runtime.WindowsRuntime",
+  "$null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]; $null=[Windows.Data.Pdf.PdfDocument,Windows.Data.Pdf,ContentType=WindowsRuntime]; $null=[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]; $null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics,ContentType=WindowsRuntime]; $null=[Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]",
+  "$m=[System.WindowsRuntimeSystemExtensions].GetMethods()",
+  "$asT=($m|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*' -and $_.GetParameters()[0].ParameterType.Name -notlike '*Progress*'})[0]; $asA=($m|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and !$_.IsGenericMethod})[0]",
+  "function Op($o,$t){$k=$asT.MakeGenericMethod($t).Invoke($null,@($o));$k.Wait();$k.Result}",
+  "function Act($o){$asA.Invoke($null,@($o)).Wait()}",
+  "$f=Op ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:GLAZED_PDF)) ([Windows.Storage.StorageFile])",
+  "$d=Op ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($f)) ([Windows.Data.Pdf.PdfDocument])",
+  "$e=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()",
+  "if(!$e){exit 3}",
+  "foreach($n in $env:GLAZED_PAGES.Split(',')){$p=$d.GetPage([int]$n-1);$s=New-Object Windows.Storage.Streams.InMemoryRandomAccessStream;$o=New-Object Windows.Data.Pdf.PdfPageRenderOptions;$o.DestinationWidth=1700;Act ($p.RenderToStreamAsync($s,$o));$b=Op ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder]);$i=Op ($b.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]);$r=Op ($e.RecognizeAsync($i)) ([Windows.Media.Ocr.OcrResult]);[Console]::Out.Write(([string][char]12)+$n+([string][char]10)+(($r.Lines|%{$_.Text}) -join ([string][char]10))+([string][char]10))}",
+  "exit 0",
+  "",
+].join("\n");
+
+/** The words on pages that are photographs, as { pageNumber: text }. Empty when this is
+ *  not Windows, or Windows has no reader for his language, or the file will not open. */
+export function readScan(pdf, pages) {
+  if (process.platform !== "win32" || !pages.length) return {};
+  try {
+    const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "-"], { input: READ_SCAN, env: { ...process.env, GLAZED_PDF: pdf, GLAZED_PAGES: pages.join(",") }, maxBuffer: 1 << 28, stdio: ["pipe", "pipe", "ignore"], windowsHide: true, timeout: 30 * 60 * 1000 }).toString("utf8");
+    return Object.fromEntries(out.split("\f").slice(1).map((s) => [Number(s.slice(0, s.indexOf("\n"))), s.slice(s.indexOf("\n") + 1).trim()]));
+  } catch {
+    return {};
+  }
+}
+
+const NO_WORDS = 80; // characters on a page, under which it has nothing to read
+
+/** A PDF as [{ text, scan }], a page each. Git for Windows brings pdftotext, and every
+ *  machine the kit runs on has Git. A book that is photographs of its pages has no text
+ *  in it at all: 42 of them, the Special Forces medical handbook among them, sat on the
+ *  shelf with not a word in the index (2026-12-19). Those are read by machine, and each
+ *  page says so, because a machine misreads a digit now and then. */
+function pdfPages(bytes, scan = readScan) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "glazed-pdf-"));
   try {
     const p = path.join(dir, "book.pdf");
     fs.writeFileSync(p, bytes);
     const exe = ["C:/Program Files/Git/ucrt64/bin/pdftotext.exe", "C:/Program Files/Git/mingw64/bin/pdftotext.exe"].find((x) => fs.existsSync(x)) || "pdftotext";
-    return execFileSync(exe, ["-enc", "UTF-8", p, "-"], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).toString("utf8").split("\f");
+    const pages = execFileSync(exe, ["-enc", "UTF-8", p, "-"], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).toString("utf8").split("\f").map((text) => ({ text, scan: false }));
+    // pdftotext ends every page with a form feed, so the last piece is no page.
+    if (pages.length > 1 && !pages.at(-1).text.trim()) pages.pop();
+    const bare = pages.map((x, i) => (x.text.trim().length < NO_WORDS ? i + 1 : 0)).filter(Boolean);
+    // A figure or a blank page in a printed book is left alone. Half the book is a scan.
+    if (bare.length >= Math.max(1, pages.length / 2)) for (const [n, text] of Object.entries(scan(p, bare))) if (text.length >= NO_WORDS) pages[n - 1] = { text, scan: true };
+    return pages;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -130,45 +256,88 @@ function pdfTitles(z) {
   return out;
 }
 
-export function indexBook(file, say = console.log) {
-  const z = openZim(file), tmp = dbOf(file) + ".part";
+/** Build a book's index. Returns what went in and what did not: `left` pages left out on
+ *  purpose (another language, a member's profile), `scanned` pages read by machine off a
+ *  photograph, `blank` PDF pages with no words on them, `skipped` pages that would not
+ *  open. Passages go in by cluster and then by entry, and pageStart counts on that. */
+/** What a small book's own pages call its PDFs, { "bandage.pdf": "Bandaging and Splinting" }.
+ *  The military manuals are filed as "surghand" and "milderm", and that was all the
+ *  search or his source line had to go on. A link that says "Download" or "Part 2", or is
+ *  not in his alphabet, names nothing. */
+function linkNames(z, pages) {
+  const out = {};
+  for (const i of pages)
+    for (const m of htmlOf(z, z.entry(i)).matchAll(/<a\b[^>]*href="([^"#?]+\.pdf)(?:[#?][^"]*)?"[^>]*>([\s\S]*?)<\/a>/gi)) {
+      const said = plainEntities(m[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+      let name = m[1].split("/").pop();
+      try {
+        name = decodeURIComponent(name);
+      } catch {}
+      if (!(name in out) && said.length >= 12 && said.length <= 140 && /\s/.test(said) && !/[^\u0000-\u024f\u2010-\u2027]/.test(said) && !/^(?:download|click|view|read|open|pdf|part \d|here\b)/i.test(said) && !/\.pdf$/i.test(said)) out[name] = said;
+    }
+  return out;
+}
+
+export function indexBook(file, say = console.log, { scan = readScan } = {}) {
+  const z = openZim(file), tmp = dbOf(file) + ".part", kind = kindOf(file);
   fs.rmSync(tmp, { force: true });
   const db = new DatabaseSync(tmp);
   db.exec(`PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-200000;
     CREATE TABLE info(k TEXT PRIMARY KEY, v TEXT);
-    CREATE TABLE p(id INTEGER PRIMARY KEY, e INTEGER, n INTEGER, page INTEGER, title TEXT, body TEXT);
+    CREATE TABLE p(id INTEGER PRIMARY KEY, e INTEGER, n INTEGER, page INTEGER, title TEXT, body TEXT, scan INTEGER);
     CREATE VIRTUAL TABLE f USING fts5(title, head, body, content='', tokenize='porter unicode61 remove_diacritics 2');`);
-  const addP = db.prepare("INSERT INTO p(id,e,n,page,title,body) VALUES(?,?,?,?,?,?)");
+  const addP = db.prepare("INSERT INTO p(id,e,n,page,title,body,scan) VALUES(?,?,?,?,?,?,?)");
   const addF = db.prepare("INSERT INTO f(rowid,title,head,body) VALUES(?,?,?,?)");
   const titles = pdfTitles(z);
-  let id = 0, pages = 0, skipped = 0;
+  let id = 0, pages = 0, skipped = 0, left = 0, blank = 0, scanned = 0;
   // By cluster, not by address: pages packed together are unpacked together, once.
   const list = [];
-  // A map's pages are place names that open the map. It goes on the shelf to open, and
-  // into no search: 46,000 town names would crowd out every real answer about a town.
-  const map = path.basename(file).startsWith("maps_");
-  // A Q&A book is mostly people's profiles and lists of questions. Only the questions,
-  // with their answers, are worth reading.
-  const qa = /stackexchange\.com_/.test(path.basename(file));
-  if (!map) for (const e of z.entries()) if (e.redirect === undefined && /[AC]/.test(e.ns) && (!qa || /^questions\/\d+\//.test(e.url)) && (/^(?:text\/html|application\/pdf)/.test(e.mime) || (e.mime === "application/json" && APP_PAGE.test(e.url)))) list.push({ i: e.i, c: e.cluster, pdf: e.mime.startsWith("application/pdf") });
+  if (!kind.map)
+    for (const e of z.entries()) {
+      if (e.redirect !== undefined || !/[AC]/.test(e.ns)) continue;
+      const pdf = e.mime.startsWith("application/pdf");
+      if (!pdf && !/^text\/html/.test(e.mime) && !(e.mime === "application/json" && APP_PAGE.test(e.url))) continue;
+      if (kind.qa && !/^questions\/\d+\//.test(e.url)) continue;
+      if (kind.leave?.test(e.url)) left++;
+      else list.push({ i: e.i, c: e.cluster, pdf });
+    }
   list.sort((a, b) => a.c - b.c || a.i - b.i);
+  // Only where it is quick: a library of PDFs has a few pages that list them.
+  const web = list.filter((x) => !x.pdf);
+  const linked = list.length > web.length && web.length <= 3000 ? linkNames(z, web.map((x) => x.i)) : {};
   db.exec("BEGIN");
   for (const item of list) {
     const e = z.entry(item.i);
     try {
       if (item.pdf) {
-        const name = path.basename(e.url), title = titles[name] || (e.title === e.url ? name.replace(/\.pdf$/i, "") : e.title);
+        // Appropedia and Energypedia name every PDF "null", and 5,554 passages carried it.
+        const name = path.basename(e.url), plain = decodeURIComponent(name.replace(/%(?![0-9a-f]{2})/gi, "%25")).replace(/\.pdf$/i, "").replace(/[_+]+/g, " ").trim();
+        const title = titles[name] || linked[name] || (!e.title || e.title === e.url || /^null$/i.test(e.title) ? plain : e.title);
         if (LEAVE_OUT.test(title)) continue;
-        pdfPages(z.read(e)).forEach((text, page) => cut(text.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n")).forEach((body, n) => {
-          if (body.length < 80) return;
-          addP.run(++id, e.i, n, page + 1, title, body);
-          addF.run(id, title, "", body);
-        }));
+        const sheets = pdfPages(z.read(e), scan);
+        if (kind.tongues && !english(sheets.map((s) => s.text).join("\n"))) {
+          left++;
+          continue;
+        }
+        sheets.forEach((sheet, page) => {
+          if (sheet.text.trim().length < NO_WORDS) return void blank++;
+          if (sheet.scan) scanned++;
+          cut(sheet.text.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n")).forEach((body, n) => {
+            if (body.length < 80) return;
+            addP.run(++id, e.i, n, page + 1, title, body, sheet.scan ? 1 : null);
+            addF.run(id, title, "", body);
+          });
+        });
       } else {
         const title = titleOf(z, e);
         if (LEAVE_OUT.test(title)) continue;
-        passagesOf(htmlOf(z, e)).forEach(({ head, body }, n) => {
-          addP.run(++id, e.i, n, null, title, null);
+        const parts = passagesOf(htmlOf(z, e), kind);
+        if (kind.tongues && !english(parts.map((x) => x.body).join("\n"))) {
+          left++;
+          continue;
+        }
+        parts.forEach(({ head, body }, n) => {
+          addP.run(++id, e.i, n, null, title, null, null);
           addF.run(id, title, head, body);
         });
       }
@@ -182,12 +351,20 @@ export function indexBook(file, say = console.log) {
   }
   db.exec("COMMIT");
   const put = db.prepare("INSERT INTO info VALUES(?,?)");
-  for (const [k, v] of Object.entries({ format: FORMAT, size: fs.statSync(file).size, title: meta(z, "Title") || path.basename(file, ".zim"), what: meta(z, "Description"), date: meta(z, "Date"), pages, passages: id, skipped })) put.run(k, String(v));
+  for (const [k, v] of Object.entries({ format: FORMAT, size: fs.statSync(file).size, title: meta(z, "Title") || path.basename(file, ".zim"), what: meta(z, "Description"), date: meta(z, "Date"), pages, passages: id, skipped, left, blank, scanned })) put.run(k, String(v));
   db.close();
   z.close();
   // A map or a set of videos has no words to find. It still goes on the shelf, to open.
   fs.renameSync(tmp, dbOf(file));
-  return { pages, passages: id, skipped };
+  return { pages, passages: id, skipped, left, blank, scanned };
+}
+
+/** Index files in the folder that nothing reads now: built an older way, or for a book
+ *  that is gone. They are safe to delete, and are never deleted without being asked. */
+export function oldIndexes(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const all = fs.readdirSync(dir), live = new Set(all.filter((f) => f.endsWith(".zim")).map((f) => path.basename(dbOf(f))));
+  return all.filter((f) => f.endsWith(".db") && !live.has(f)).map((f) => path.join(dir, f));
 }
 
 /** Is this book's index there, whole, and for this copy of the book? */
@@ -205,69 +382,292 @@ export function indexed(file) {
   }
 }
 
-const DULL = new Set("the a an and or of to in on at for with from by is are was be it its this that how what when where why who which do does did can could should would will i my me you your we our he she his her they them their if not no so into out up off about get have has had there some any".split(" "));
+// "can" is not in this list. It was, and "can green beans safely" lost the one word that
+// mattered: the first page on canning came ninth.
+const DULL = new Set("the a an and or of to in on at for with from by is are was be it its this that how what when where why who which do does did could should would will i my me you your we our he she his her they them their if not no so into out up off about get have has had there some any".split(" "));
 export const terms = (q) => [...new Set((q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length > 1 && !DULL.has(w)))];
+const stem = (t) => (t.length > 5 ? t.slice(0, -2) : t);
 
+const BIG = 400_000; // passages, over which a book's common words are too many to rank
+const ENOUGH = 200_000; // passages one search may rank in a big book
+const COUNT_TO = 3_000_000; // counting a word stops here: past it, the word is simply common
+const RARE = 7; // a word's weight when it is in about one passage in a thousand, or fewer
+const WAYS = 7; // ways of asking that one question is searched
+// The same pages under two covers: the medical encyclopedia is the full one's pages
+// again, and the big survival library holds the four small ones.
+const FAMILY = /^(?:wikipedia|zimgit)(?=[_-])/;
+// The books that keep other names for their pages.
+const DOORS = /^(?:wikipedia|wikibooks|wikivoyage)_/;
+
+/** The part of a passage to show when pages are being chosen: the stretch with the most
+ *  of the asked words in it. The opening 260 characters of a passage that starts halfway
+ *  through an answer said nothing about what was further down. */
+export function peekOf(body, words, weigh = () => 1, size = 280) {
+  const flat = body.replace(/\s+/g, " ").trim();
+  if (flat.length <= size) return flat;
+  const low = flat.toLowerCase(), spots = [];
+  for (const t of words) for (let s = stem(t), i = low.indexOf(s); i >= 0 && spots.length < 300; i = low.indexOf(s, i + s.length)) spots.push({ i, t });
+  spots.sort((a, b) => a.i - b.i);
+  const worth = (from) => [...new Set(spots.filter((s) => s.i >= from && s.i < from + size - 30).map((s) => s.t))].reduce((n, t) => n + weigh(t), 0);
+  // The opening unless a later stretch has clearly more, and then the last of the best
+  // ones: that is the one that starts on his words and not 200 characters before them.
+  const first = worth(0);
+  let at = 0, best = first * 1.2;
+  for (const s of spots) {
+    const v = worth(s.i);
+    if (v > first * 1.2 && v >= best) (best = v), (at = s.i);
+  }
+  if (!at) return flat.slice(0, size);
+  const from = flat.lastIndexOf(" ", Math.max(0, at - 30)) + 1;
+  return `... ${flat.slice(from, from + size)}`;
+}
+
+/** The books in a folder, open. `unread` names the ones on the shelf with no index this
+ *  code can use: they were left out without a word until 2026-12-22. */
 export function openLibrary(dir) {
-  const books = [];
-  if (fs.existsSync(dir))
+  const books = [], unread = [];
+  if (fs.existsSync(dir)) {
+    // One copy of a book: the newest that has its index. A newer copy put beside the old
+    // one meant both were searched, and every page came up twice.
+    const newest = new Map();
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".zim")).sort()) {
-      const file = path.join(dir, f);
-      if (!indexed(file)) continue;
-      const db = new DatabaseSync(dbOf(file), { readOnly: true });
-      const info = Object.fromEntries(db.prepare("SELECT k, v FROM info").all().map((r) => [r.k, r.v]));
-      books.push({ key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), passages: Number(info.passages), db, zim: openZim(file) });
+      if (indexed(path.join(dir, f))) newest.set(f.replace(/_\d{4}-\d\d[a-z]?\.zim$/, ""), f);
+      else unread.push(f.replace(/\.zim$/, ""));
     }
+    for (const f of [...newest.values()].sort()) {
+      const file = path.join(dir, f), db = new DatabaseSync(dbOf(file), { readOnly: true });
+      const info = Object.fromEntries(db.prepare("SELECT k, v FROM info").all().map((r) => [r.k, r.v]));
+      books.push({
+        key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), passages: Number(info.passages), scanned: Number(info.scanned) || 0,
+        db, zim: openZim(file), kind: kindOf(file), cuts: new Map(),
+        row: db.prepare("SELECT * FROM p WHERE id=?"),
+        top: db.prepare("SELECT rowid AS id FROM f WHERE f MATCH ? ORDER BY bm25(f, 5, 3, 1) LIMIT ?"),
+        many: db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM f WHERE f MATCH ? LIMIT ${COUNT_TO})`),
+      });
+    }
+  }
 
+  // How many passages have a word, book by book. Counting "one" in the full Wikipedia
+  // takes two seconds, so each word is counted once and the count kept beside the books.
+  const tally = path.join(dir, `counts.v${FORMAT}.json`), made = books.map((b) => `${b.key}:${b.passages}`).join();
+  const counts = Object.create(null);
+  let fresh = false;
+  try {
+    const j = JSON.parse(fs.readFileSync(tally, "utf8"));
+    if (j.made === made) for (const [k, v] of Object.entries(j.n)) counts[k] = Object.assign(Object.create(null), v);
+  } catch {}
+  const count = (b, t) => {
+    const mine = (counts[b.key] ||= Object.create(null));
+    if (mine[t] === undefined) {
+      try {
+        mine[t] = b.many.get(`"${t}"`).n;
+      } catch {
+        mine[t] = 0;
+      }
+      fresh = true;
+    }
+    return mine[t];
+  };
+  const keep = () => {
+    if (!fresh) return;
+    fresh = false;
+    try {
+      fs.writeFileSync(`${tally}.part`, JSON.stringify({ made, n: counts }));
+      fs.renameSync(`${tally}.part`, tally);
+    } catch {}
+  };
+
+  // A page is cut once for all the passages wanted from it.
+  const cutPage = (b, e) => {
+    let it = b.cuts.get(e.i);
+    if (!it) {
+      it = passagesOf(htmlOf(b.zim, e), b.kind);
+      b.cuts.set(e.i, it);
+      if (b.cuts.size > 40) b.cuts.delete(b.cuts.keys().next().value);
+    }
+    return it;
+  };
   const passage = (b, p) => {
     const e = b.zim.entry(p.e);
-    const it = p.body === null ? passagesOf(htmlOf(b.zim, e))[p.n] : { head: "", body: p.body };
+    const it = p.body === null ? cutPage(b, e)[p.n] : { head: "", body: p.body };
+    if (!it) return null;
     // A Q&A page opens with "Asked May 27 '25 at 21:01 Active ... Viewed 317 times 1".
-    const body = it?.body.replace(/^\s*Asked\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+(?:Active|Modified)\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+Viewed\s+[\d.,]+k?\s+times?\s+-?\d+\s+/, "");
-    const safe = body?.split("\n").filter((l) => !HARMFUL.test(l)).join("\n");
-    const head = it?.head.replace(/^(\d+) Answers?\1$/, "Answers");
-    return it && { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head, body: safe, page: p.page, url: e.url, ns: e.ns };
+    const body = it.body.replace(/^\s*Asked\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+(?:Active|Modified)\s+\w{3} \d{1,2} ['’]\d\d at [\d:]+\s+Viewed\s+[\d.,]+k?\s+times?\s+-?\d+\s+/, "");
+    const safe = body.split("\n").filter((l) => !HARMFUL.test(l)).join("\n");
+    return { id: p.id, book: b.key, bookTitle: b.title, title: p.title, head: it.head, body: safe, page: p.page, url: e.url, ns: e.ns, ...(p.scan ? { scan: true } : {}), ...(b.kind.british ? { british: true } : {}) };
   };
+
+  /** The first passage of a page, or the one under a heading on it. Passages went into
+   *  the index in the order the book is packed, so a page is found by halving. */
+  function pageStart(b, e, heading = "") {
+    let lo = 1, hi = b.passages;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1, at = b.zim.entry(b.row.get(mid).e);
+      if (at.cluster < e.cluster || (at.cluster === e.cluster && at.i < e.i)) lo = mid + 1;
+      else hi = mid;
+    }
+    const p = b.passages ? b.row.get(lo) : null;
+    if (!p || p.e !== e.i) return null;
+    if (!heading || p.body !== null) return p;
+    const n = cutPage(b, e).findIndex((x) => x.head.split(" > ").at(-1).toLowerCase() === heading.toLowerCase());
+    const under = n > 0 ? b.row.get(p.id + n) : null;
+    return under && under.e === e.i ? under : p;
+  }
+
+  /** Other names for things. The encyclopedias keep millions of forwarding addresses:
+   *  "Heart attack" sends the reader to Myocardial infarction, "Zoloft" to Sertraline,
+   *  "GFCI" to Residual-current device. His words are tried against them, four at a time
+   *  down to one, and each page they lead to goes among the candidates. A word search
+   *  cannot find these: the page never uses his word in its name, and the name counts
+   *  five times what the text does. */
+  function doors(texts) {
+    const out = new Map(), tried = new Set();
+    const cap = (s) => s[0].toUpperCase() + s.slice(1);
+    for (const text of texts) {
+      const w = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'\u2019-]*/gu) || []).slice(0, 30);
+      for (let n = Math.min(4, w.length); n >= 1; n--)
+        for (let i = 0; i + n <= w.length; i++) {
+          const g = w.slice(i, i + n), low = g.map((x) => x.toLowerCase()), said = low.join(" ");
+          if (tried.has(said) || DULL.has(low[0]) || DULL.has(low.at(-1)) || (n === 1 && said.length < 4)) continue;
+          tried.add(said);
+          const forms = new Set([cap(low.join("_")), low.map(cap).join("_"), cap(g.join("_")), ...(n === 1 ? [said.toUpperCase()] : [])]);
+          for (const b of books) {
+            if (!DOORS.test(b.key)) continue;
+            for (const form of forms) {
+              try {
+                let e = b.zim.at(`C/${form}`) || b.zim.at(`A/${form}`), sent = false, heading = "";
+                if (!e) continue;
+                if (e.redirect !== undefined) (sent = true), (e = b.zim.follow(e));
+                if (!e || !/^text\/html/.test(e.mime)) continue;
+                // A page of one line that only sends the reader on, often to a section.
+                let raw = b.zim.read(e);
+                const on = raw.length < 3000 && raw.toString("utf8").match(/http-equiv=["']?refresh[^>]*url=['"]?([^'">]+)/i);
+                if (on) {
+                  const [to, mark] = decodeURIComponent(on[1].replace(/^\.\//, "")).split("#");
+                  e = b.zim.find(`${e.ns}/${to}`);
+                  if (!e) continue;
+                  sent = true;
+                  heading = (mark || "").replace(/_/g, " ");
+                  raw = b.zim.read(e);
+                }
+                // A page that only lists what a word can mean ("Shock may refer to")
+                // answers nothing. Wikipedia marks those with this box.
+                if (raw.includes("dmbox")) continue;
+                // One word that is the page's own name is found by the word search already.
+                if ((sent || n > 1) && !out.has(`${b.key}:${e.i}`)) out.set(`${b.key}:${e.i}`, { b, e, said, sent, heading, n });
+                break;
+              } catch {}
+            }
+          }
+        }
+    }
+    return [...out.values()].sort((x, y) => y.n - x.n);
+  }
+
+  const quoted = (t) => `"${t}"`;
+  /** The search to run in one book. In a big book a common word is in millions of
+   *  passages, and ranking them all took up to twelve seconds in the full Wikipedia. So
+   *  the rare words choose the passages and every word still ranks them: ten test
+   *  searches ran 3 to 30 times faster and kept 9 to 12 of the old first twelve. */
+  function matchFor(b, here) {
+    const any = here.map(quoted).join(" OR ");
+    if (b.passages <= BIG || here.length < 2) return any;
+    const rare = [...here].sort((x, y) => count(b, x) - count(b, y)), picked = [];
+    let sum = 0;
+    for (const t of rare) {
+      if (picked.length && sum + count(b, t) > ENOUGH) break;
+      picked.push(t);
+      sum += count(b, t);
+    }
+    if (picked.length === here.length) return any;
+    // Even the rarest is common: only passages that have the two rarest together.
+    if (sum > ENOUGH) return `(${quoted(rare[0])} AND ${quoted(rare[1])}) AND (${any})`;
+    return `(${picked.map(quoted).join(" OR ")}) AND (${any})`;
+  }
 
   /** The best passages across every book for a few ways of asking. Each book's own ranking
    *  only says what is best in that book, and the best a medical encyclopedia has on
    *  "iphone 13 battery" is nonsense. So the books are judged against each other by which
    *  of the asked words a passage really has, the rare ones counting most and a word in
-   *  the title counting double. */
+   *  the title counting double. Each hit carries `peek`, the stretch of it to show when
+   *  pages are chosen, and `said` when his own name for the page led to it. */
   function search(queries, want = 12) {
-    const found = new Map(), asked = queries.map(terms).filter((t) => t.length);
-    const all = [...new Set(asked.flat())];
-    const total = books.reduce((n, b) => n + b.passages, 0) || 1;
-    const weight = Object.fromEntries(all.map((t) => [t, Math.log(1 + total / (1 + books.reduce((n, b) => n + b.db.prepare("SELECT count(*) AS n FROM f WHERE f MATCH ?").get(`"${t}"`).n, 0)))]));
-    for (const ts of asked)
-      for (const b of books)
-        b.db.prepare("SELECT rowid AS id FROM f WHERE f MATCH ? ORDER BY bm25(f, 5, 3, 1) LIMIT 12").all(ts.map((t) => `"${t}"`).join(" OR ")).forEach(({ id }, place) => {
-          const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place };
-          hit.place = Math.min(hit.place, place);
-          found.set(k, hit);
-        });
-    const out = [], perPage = {};
+    const texts = queries.filter((q) => typeof q === "string" && q.trim()), asked = [];
+    const ask = (ts) => void (ts.length && asked.length < WAYS && !asked.some((a) => a.join() === ts.join()) && asked.push(ts));
+    texts.forEach((q) => ask(terms(q)));
+    if (!asked.length || !books.length) return [];
+    const total = books.reduce((n, b) => n + b.passages, 0) || 1, weights = new Map();
+    const weigh = (t) => {
+      if (!weights.has(t)) weights.set(t, Math.log(1 + total / (1 + books.reduce((n, b) => n + count(b, t), 0))));
+      return weights.get(t);
+    };
+    const found = new Map();
+    const note = (b, id, place, said) => {
+      const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place };
+      hit.place = Math.min(hit.place, place);
+      if (said) hit.said = said;
+      found.set(k, hit);
+    };
+    // One common word is a door to nothing: "tigers" forwards to the animal.
+    for (const d of doors(texts).filter((x) => x.n > 1 || weigh(x.said) >= RARE).slice(0, 5)) {
+      try {
+        const p = pageStart(d.b, d.e, d.heading);
+        if (!p) continue;
+        note(d.b, p.id, 0, d.sent ? d.said : "");
+        // The page's own name is what the other books call it too.
+        if (d.sent) ask(terms(d.e.title));
+      } catch {}
+    }
+    for (const ts of asked) {
+      const whole = ts.reduce((n, t) => n + weigh(t), 0);
+      for (const b of books) {
+        if (!b.passages) continue;
+        const here = ts.filter((t) => count(b, t) > 0);
+        // A book without the words that matter has nothing to say on this one.
+        if (here.reduce((n, t) => n + weigh(t), 0) < whole * 0.4) continue;
+        try {
+          b.top.all(matchFor(b, here), b.passages > BIG ? 30 : 12).forEach(({ id }, place) => note(b, id, place));
+        } catch {}
+      }
+    }
+    keep();
+    const all = [...new Set(asked.flat())], out = [];
     for (const h of found.values()) {
-      const x = passage(h.b, h.b.db.prepare("SELECT * FROM p WHERE id=?").get(h.id));
+      let x = null;
+      // A page that will not open is passed over. It used to stop the whole question.
+      try {
+        x = passage(h.b, h.b.row.get(h.id));
+      } catch {}
       if (!x) continue;
       const top = `${x.title} ${x.head}`.toLowerCase(), low = x.body.toLowerCase();
-      const stem = (t) => (t.length > 5 ? t.slice(0, -2) : t);
-      const fit = (ts) => ts.reduce((n, t) => n + weight[t] * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0) / ts.reduce((n, t) => n + 2 * weight[t], 0);
+      const fit = (ts) => ts.reduce((n, t) => n + weigh(t) * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0) / ts.reduce((n, t) => n + 2 * weigh(t), 0);
       const fits = asked.map(fit);
       // A page of parts for sale has every word in its title and nothing to say.
       const thin = Math.min(1, 0.6 + x.body.length / 1000);
-      out.push({ ...x, score: (Math.max(...fits) + fits.reduce((n, f) => n + f, 0) / fits.length + 0.3 / (1 + h.place)) * thin });
+      out.push({ ...x, ...(h.said ? { said: h.said } : {}), score: (Math.max(...fits) + fits.reduce((n, f) => n + f, 0) / fits.length + 0.3 / (1 + h.place) + (h.said ? 0.3 : 0)) * thin });
     }
-    // Two passages from one page at most: five views of one article is one view.
-    return out.sort((x, y) => y.score - x.score).filter((x) => (perPage[`${x.book}/${x.url}/${x.page || ""}`] = (perPage[`${x.book}/${x.url}/${x.page || ""}`] || 0) + 1) <= 2).slice(0, want);
+    // Two passages from one page at most: five views of one article is one view. And a
+    // passage once, whichever book it is in: one place in eight went to an exact repeat.
+    const perPage = Object.create(null), seen = new Set();
+    return out.sort((x, y) => y.score - x.score).filter((x) => {
+      const family = x.book.match(FAMILY)?.[0], page = family ? `${family}/${x.title}/${x.page || ""}` : `${x.book}/${x.url}/${x.page || ""}`;
+      const start = x.body.replace(/\s+/g, " ").slice(0, 160).toLowerCase();
+      if (seen.has(start) || (perPage[page] = (perPage[page] || 0) + 1) > 2) return false;
+      seen.add(start);
+      return true;
+    }).slice(0, want).map((x) => ({ ...x, peek: peekOf(x.body, all, weigh) }));
   }
 
   /** The passage that follows this one on the same page or in the same book, or null. */
   function next(x) {
-    const b = books.find((k) => k.key === x.book), now = b.db.prepare("SELECT * FROM p WHERE id=?").get(x.id), p = b.db.prepare("SELECT * FROM p WHERE id=?").get(x.id + 1);
-    return p && p.e === now.e ? passage(b, p) : null;
+    try {
+      const b = books.find((k) => k.key === x.book), now = b.row.get(x.id), p = b.row.get(x.id + 1);
+      return p && p.e === now.e ? passage(b, p) : null;
+    } catch {
+      return null;
+    }
   }
-  return { books, search, next, close: () => books.forEach((b) => { b.db.close(); b.zim.close(); }) };
+  return { books, unread, search, next, close: () => (keep(), books.forEach((b) => { b.db.close(); b.zim.close(); })) };
 }
 
 /** The emergency sheet (local-ai/chat/emergencies.md) as [{ title, when, instead, text, source }]. */

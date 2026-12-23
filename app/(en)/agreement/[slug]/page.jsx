@@ -213,12 +213,11 @@ export default async function CustomOrderPage({ params, searchParams }) {
           Two documents make the whole deal, and both are on this page or one tap from it. The first is the{" "}
           <Link href="/agreement">{AGREEMENT_VERSION}</Link>, the same published terms every glazedweb client gets: you
           own the site outright, month to month, thirty days&rsquo; notice, no penalty, Michigan law. The second is the
-          Exhibit A below, which fills in what was built for you, what it costs
+          Exhibit A below, which fills in {order.live ? "what was built" : "what we build"} for you, what it costs
           {summaries.map((s) => `, and ${s}`).join("")}. Accepting at the bottom accepts both together.
         </p>
         <p className="agr-note">
-          If anything is unclear, ask before accepting: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or a
-          text.
+          If anything is unclear, ask before accepting: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
 
         <section className="legal">
@@ -325,7 +324,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
             </li>
           </ul>
 
-          <h2>Exhibit A, part 1: what was built</h2>
+          <h2>Exhibit A, part 1: {order.live ? "what was built" : "what we build"}</h2>
           <p>
             Custom Order, prepared for {order.clientLegal}, {order.town}. The site is {order.live ? "live" : "to be published"} at{" "}
             <a href={`https://${order.domain}`} target="_blank" rel="noopener noreferrer">

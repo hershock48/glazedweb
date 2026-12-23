@@ -396,9 +396,11 @@ const RARE = 7; // a word's weight when it is in about one passage in a thousand
 const SET = {
   ways: 7, // ways of asking that one question is searched
   share: 20, least: 3000, most: 60_000, // passages ranked in one book: a twentieth of it, between these
-  // Passages opened and read, of the thousand or so the books offer. At 120 the right page
-  // was among the 24 for 6 of 17 known pages, at 250 for 9, at 400 and at 600 for 12.
-  read: 400,
+  // Passages opened and read, of the thousand or so the books offer. Once each way of
+  // asking sent its own nearest, the number stopped mattering: with all 29 books the right
+  // page was among the 24 for 14 of 20 known pages at 160, 200, 250, 400 and 600. Opening
+  // is the slow part, so it is the low end: a search took 1.4 seconds at 200, 1.7 at 400.
+  read: 200,
   own: 2, // what his own words count for, beside 1 for a search the AI wrote
   spread: 6, // how fast a place further down an order counts for less
   door: 0.2, // a head start for the page his own name for a thing opens
@@ -636,10 +638,10 @@ export function openLibrary(dir, settings = {}) {
       return weights.get(t);
     };
     const found = new Map();
-    const note = (b, id, place, near, said) => {
-      const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place, near: 0 };
+    const note = (b, id, place, q, near, said) => {
+      const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place, near: [] };
       hit.place = Math.min(hit.place, place);
-      hit.near = Math.max(hit.near, near);
+      if (q >= 0) hit.near[q] = near;
       if (said !== undefined) (hit.door = true), (hit.said = said);
       found.set(k, hit);
     };
@@ -648,12 +650,12 @@ export function openLibrary(dir, settings = {}) {
       try {
         const p = pageStart(d.b, d.e, d.heading);
         if (!p) continue;
-        note(d.b, p.id, 0, 1, d.sent ? d.said : "");
+        note(d.b, p.id, 0, -1, 1, d.sent ? d.said : "");
         // The page's own name is what the other books call it too.
         if (d.sent) ask(terms(d.e.title));
       } catch {}
     }
-    for (const ts of asked) {
+    asked.forEach((ts, q) => {
       const whole = ts.reduce((n, t) => n + weigh(t), 0);
       for (const b of books) {
         if (!b.passages) continue;
@@ -664,14 +666,29 @@ export function openLibrary(dir, settings = {}) {
         // 2.2 is the most one word can add. A word the book has nowhere counts as its rarest.
         const most = 2.2 * (m.most + (ts.length - here.length) * Math.log(2 * b.passages + 1));
         try {
-          b.top.all(m.sql, b.passages > BIG ? 30 : 12).forEach(({ id, s }, place) => note(b, id, place, -s / most));
+          b.top.all(m.sql, b.passages > BIG ? 30 : 12).forEach(({ id, s }, place) => note(b, id, place, q, -s / most));
         } catch {}
       }
-    }
+    });
     keep();
     const all = [...new Set(asked.flat())], read = [];
-    const nearest = [...found.values()].sort((x, y) => (y.door ? 1 : 0) - (x.door ? 1 : 0) || y.near - x.near).slice(0, set.read);
-    for (const h of nearest) {
+    // Which to open. How near a passage came only compares within one way of asking: two
+    // words are easy to come near and his whole sentence is not, so one list of the
+    // nearest filled up with the AI's short searches. With the full Wikipedia on the
+    // shelf that cost 4 of the 12 known pages found without it. So each way of asking
+    // sends its own nearest in turn, his own words two at a time.
+    const pool = [...found.values()], open = new Set(pool.filter((h) => h.door));
+    const lines = asked.map((_, q) => pool.filter((h) => h.near[q] !== undefined).sort((x, y) => y.near[q] - x.near[q])), at = lines.map(() => 0);
+    for (let more = true; more && open.size < set.read; ) {
+      more = false;
+      lines.forEach((line, q) => {
+        for (let n = q ? 1 : set.own; n > 0 && at[q] < line.length && open.size < set.read; more = true) {
+          const h = line[at[q]++];
+          if (!open.has(h)) open.add(h), n--;
+        }
+      });
+    }
+    for (const h of open) {
       let x = null;
       // A page that will not open is passed over. It used to stop the whole question.
       try {

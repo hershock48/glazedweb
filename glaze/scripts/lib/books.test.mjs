@@ -212,6 +212,26 @@ test("what he typed counts for more than a search the AI wrote, and only so many
   tight.close();
 });
 
+test("a short search the AI wrote does not use up the passages that get read", () => {
+  const d = path.join(dir, "share");
+  fs.mkdirSync(d);
+  const page = (t, line) => `<h1>${t}</h1><p>${line.repeat(6)}</p>`;
+  const many = (n, row) => Array.from({ length: n }, (_, i) => row(i + 1));
+  makeZim(path.join(d, "home.zim"), [
+    ["C", "Bleed", "Bleeding a radiator", "text/html", page("Bleeding a radiator", "Open the bleed valve on the cold radiator with the key until water comes. ")],
+    ...many(6, (n) => ["C", `Boiler${n}`, `Boiler pressure ${n}`, "text/html", page(`Boiler pressure ${n}`, `The boiler pressure is raised at the filling loop, step ${n}. `)]),
+    ...many(40, (n) => ["C", `Bed${n}`, `Garden bed ${n}`, "text/html", page(`Garden bed ${n}`, `Tomatoes in bed ${n} want sun and a deep watering twice a week. `)]),
+  ]);
+  indexBook(path.join(d, "home.zim"), () => {});
+  // Three passages get read. The six boiler pages have both words of the AI's search and
+  // the radiator page has three of his four, so by how near each came the boiler pages
+  // took all three places and the page that answers him was never opened.
+  const lib = openLibrary(d, { read: 3 });
+  const hits = lib.search(["my radiator is cold at the top how do i bleed it", "boiler pressure"], 5);
+  assert.deepEqual([hits.length, hits[0].title], [3, "Bleeding a radiator"]);
+  lib.close();
+});
+
 test("a scanned book is read by machine, its pages say so, and it gets its real name", () => {
   const d = path.join(dir, "scan");
   fs.mkdirSync(d);

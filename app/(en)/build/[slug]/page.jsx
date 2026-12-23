@@ -39,7 +39,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const order = getCustomOrder(slug);
   return {
-    title: order ? `Your build | ${order.client} and glazedweb` : "Your build | glazedweb",
+    title: order ? `Your build | ${order.client} and Glazed Web` : "Your build | Glazed Web",
     description: order ? `Where the ${order.client} build stands, what we need, and what happens next.` : undefined,
     robots: { index: false, follow: false },
   };

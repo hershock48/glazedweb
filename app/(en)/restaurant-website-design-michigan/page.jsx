@@ -2,11 +2,11 @@ import ServicePage, { serviceSchema } from "@/components/ServicePage";
 import { PRICING, usd } from "@/lib/pricing";
 
 export const metadata = {
-  title: "Restaurant Website Design in Michigan | glazedweb",
+  title: "Restaurant Website Design in Michigan | Glazed Web",
   description: `Custom restaurant website design for Michigan restaurants, food trucks, and breweries from ${usd(PRICING.us.original.build)}, live in 2 weeks. Menus, hours, and online ordering built in, never from a template.`,
   alternates: { canonical: "/restaurant-website-design-michigan" },
   openGraph: {
-    title: "Restaurant Website Design in Michigan | glazedweb",
+    title: "Restaurant Website Design in Michigan | Glazed Web",
     description: `Custom restaurant website design for Michigan restaurants, food trucks, and breweries from ${usd(PRICING.us.original.build)}, live in 2 weeks.`,
     type: "website",
     url: "https://www.glazedweb.com/restaurant-website-design-michigan",
@@ -57,7 +57,7 @@ export default function RestaurantWebDesignMI() {
 
         <h2>Baked in Marshall, serving the whole state</h2>
         <p>
-          glazedweb is a small-batch web studio in Marshall. We build for restaurants, breweries, bakeries, and the
+          Glazed Web is a small-batch web studio in Marshall. We build for restaurants, breweries, bakeries, and the
           shops around them across the whole state, from Detroit to Grand Rapids to the U.P. You talk to the person
           building your site, you watch it come together on a live link, and it ships in about two weeks.
         </p>

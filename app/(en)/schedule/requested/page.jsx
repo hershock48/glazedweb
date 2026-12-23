@@ -8,7 +8,7 @@ import { SESSIONS, describeSlot, slotIsBookable, buildIcs, icsDataUrl } from "@/
 // as a data URL with no storage and no extra round trip, even on the mailto
 // fallback path where no email went anywhere.
 export const metadata = {
-  title: "Time requested | glazedweb",
+  title: "Time requested | Glazed Web",
   robots: { index: false },
 };
 
@@ -27,7 +27,7 @@ export default async function RequestedPage({ searchParams }) {
         <LogoDefs />
         <main className="order-wrap">
           <h1>That time has moved on.</h1>
-          <p className="legal-lead" style={{ marginTop: 12 }}>
+          <p className="legal-lead" style={{ marginTop: "var(--space-3)" }}>
             The link that brought you here is stale. <Link href="/schedule">Pick a fresh time</Link>.
           </p>
         </main>
@@ -87,7 +87,7 @@ export default async function RequestedPage({ searchParams }) {
               with alternatives instead.
             </p>
           )}
-          <p style={{ marginTop: 18 }}>
+          <p style={{ marginTop: "var(--space-5)" }}>
             <a className="btn" href={icsDataUrl(ics)} download="glazedweb-call.ics">
               Add it to your calendar
             </a>
@@ -96,7 +96,7 @@ export default async function RequestedPage({ searchParams }) {
       </main>
 
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </>

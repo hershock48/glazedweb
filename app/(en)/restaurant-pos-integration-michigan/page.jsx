@@ -10,12 +10,12 @@ import ServicePage, { serviceSchema } from "@/components/ServicePage";
 // checkout, paid by the customer and named plainly. Never "we never charge
 // per order."
 export const metadata = {
-  title: "Restaurant POS Integration in Michigan | glazedweb",
+  title: "Restaurant POS Integration in Michigan | Glazed Web",
   description:
     "Your website wired into the register you already ring on: orders from your site land in your POS, menus stay in sync, and every sale sits in one ledger. Square integration for Michigan restaurants by glazedweb.",
   alternates: { canonical: "/restaurant-pos-integration-michigan" },
   openGraph: {
-    title: "Restaurant POS Integration in Michigan | glazedweb",
+    title: "Restaurant POS Integration in Michigan | Glazed Web",
     description:
       "Your website wired into the register you already ring on: online orders in your POS, menus in sync, one ledger.",
     type: "website",

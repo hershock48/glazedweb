@@ -3,9 +3,9 @@ import { LogoDefs, Mark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata = {
-  title: "Service Agreement | glazedweb",
+  title: "Service Agreement | Glazed Web",
   description:
-    "The glazedweb service agreement in plain English: you own your website, your domain, and your accounts. No lock-in, no hostage-taking.",
+    "The Glazed Web service agreement in plain English: you own your website, your domain, and your accounts. No lock-in, no hostage-taking.",
   alternates: { canonical: "/agreement" },
 };
 
@@ -36,7 +36,7 @@ export default function AgreementPage() {
         </div>
         <h1>The deal, in plain English.</h1>
         <p className="legal-lead">
-          Every glazedweb project runs on these terms. No surprises, no fine print designed to trap you. If anything
+          Every Glazed Web project runs on these terms. No surprises, no fine print designed to trap you. If anything
           here is unclear, ask before you sign. <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
 
@@ -165,7 +165,7 @@ export default function AgreementPage() {
       </main>
 
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </>

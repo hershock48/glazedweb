@@ -139,17 +139,58 @@ to the flagged element ships the fault again on the next page.
 
 ## Type
 
-**The studio's own site uses the system sans stack and no webfont:**
+**The studio's own site has two faces, since 2026-12-23:**
 
-```css
-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-```
+| Role | Face | Where |
+|---|---|---|
+| Display | Bricolage Grotesque | Headings, the wordmark, buttons, prices, the numbered discs |
+| Body | Hanken Grotesk | Everything else |
 
-Which renders as San Francisco on Apple, Segoe UI on Windows, Roboto on Android.
-It loads in zero bytes, cannot fail, and is never a third-party dependency, which
-is the same argument the studio makes to clients about everything else. Display
-weight comes from `font-weight: 800` and tight negative letter-spacing rather
-than from a display face.
+Both are loaded in `lib/fonts.js` through `next/font/google`, so they are
+downloaded during the build and served from glazedweb.com. The reasoning for the
+pair, and the six candidates that lost, is in the comment at the top of that
+file. The system stack stays behind both as the fallback.
+
+Before that the site ran on the system stack alone, on the argument that it
+loads in zero bytes and cannot fail. The cost was that the wordmark and every
+headline were Segoe UI on Windows and San Francisco on a Mac, so the studio had
+no typeface of its own while every client did. The two files are 112KB together
+(77KB of that is Bricolage with its optical size axis) and the homepage's
+largest paint measured 1072ms and 1180ms on two local runs with them, against
+928ms without.
+
+### The type scale
+
+Nine fixed sizes and two fluid ones, as tokens at the top of `app/globals.css`.
+The homepage had 24 different sizes before. A rule never states a size in px; a
+size that is not on the list is a change to the list.
+
+| Token | Size | For |
+|---|---|---|
+| `--text-xs` | 12px | Tracked caps labels, tags. The floor: nothing is smaller. |
+| `--text-sm` | 13px | Notes and fine print |
+| `--text-ui` | 14px | Nav, buttons, form labels, card body |
+| `--text-md` | 15px | List items, bold card labels |
+| `--text-base` | 16px | Body copy |
+| `--text-lg` | 18px | Lead paragraphs, small headings |
+| `--text-xl` | 20px | Headings inside a page, the wordmark |
+| `--text-2xl` | 24px | Card titles |
+| `--text-3xl` | 32px | Prices |
+| `--text-d2` | 30px to 44px | Section and page headlines |
+| `--text-d1` | 38px to 60px | The homepage headline |
+
+Heading tracking is `--track-tight` (-0.03em) or `--track-snug` (-0.02em), in
+em so it follows the size.
+
+### The spacing scale
+
+Thirteen steps on a 4px grid, `--space-half` (2px) and `--space-1` (4px)
+through `--space-24` (96px): 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96.
+Every padding, margin and gap reads one of them; the page had 35 different
+values before. Offsets that place a drawing (the OPEN sign, the droplets, a hit
+overlay) are positions and stay as written.
+
+These two scales belong to the studio's own site. A client site sets its own.
 
 **Client sites get their own faces**, chosen for the business, and they are
 self-hosted at build time via `next/font/google`. That is not a rented

@@ -34,7 +34,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const order = getCustomOrder(slug);
   return {
-    title: order ? `Agreement for ${order.client} | glazedweb` : "Agreement | glazedweb",
+    title: order ? `Agreement for ${order.client} | Glazed Web` : "Agreement | Glazed Web",
     description: order ? `The custom-order agreement for ${order.client}: scope, pricing, and acceptance.` : undefined,
     robots: { index: false, follow: false },
     // Its own card, not the homepage's. The image comes from
@@ -482,7 +482,7 @@ export default async function CustomOrderPage({ params, searchParams }) {
       </main>
 
       <footer className="order-foot">
-        <Link href="/">← glazedweb</Link>
+        <Link href="/">← Glazed Web</Link>
         <span>Marshall, Michigan · {CONTACT_EMAIL}</span>
       </footer>
     </>

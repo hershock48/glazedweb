@@ -1,4 +1,5 @@
 import "../globals.css";
+import { fontVars } from "@/lib/fonts";
 import { Analytics } from "@vercel/analytics/next";
 import {
   CONTACT_EMAIL,
@@ -15,7 +16,7 @@ import { PRICING, rd } from "@/lib/pricing";
 // lang="en".
 export const metadata = {
   metadataBase: new URL("https://www.glazedweb.com"),
-  title: "Diseño de Páginas Web en República Dominicana | glazedweb",
+  title: "Diseño de Páginas Web en República Dominicana | Glazed Web",
   description: `Páginas web hechas a mano para negocios dominicanos desde ${rd(PRICING.do.original.build)}, listas en 2 semanas. Escríbele por WhatsApp a Angel, nuestro representante en RD.`,
   alternates: {
     canonical: "/do",
@@ -29,7 +30,7 @@ export const metadata = {
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
-    title: "Diseño de Páginas Web en República Dominicana | glazedweb",
+    title: "Diseño de Páginas Web en República Dominicana | Glazed Web",
     description: `Páginas web hechas a mano para negocios dominicanos desde ${rd(PRICING.do.original.build)}, listas en 2 semanas. Pídela como una dona: eliges el sabor, la horneamos fresca y te la entregamos glaseada.`,
     type: "website",
     url: "https://www.glazedweb.com/do",
@@ -39,7 +40,7 @@ export const metadata = {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "glazedweb: una dona rosada con glaseado verde, sobre la línea Websites, fresh daily.",
+        alt: "Glazed Web: una dona rosada con glaseado verde, sobre la línea Websites, fresh daily.",
       },
     ],
   },
@@ -55,7 +56,8 @@ const localBusinessSchema = {
   "@context": "https://schema.org",
   "@type": "ProfessionalService",
   "@id": "https://www.glazedweb.com/do#business",
-  name: "glazedweb",
+  name: "Glazed Web",
+  alternateName: "glazedweb",
   description:
     "Estudio de diseño web artesanal. Páginas web hechas a mano para negocios en República Dominicana, con representante local y atención por WhatsApp.",
   url: "https://www.glazedweb.com/do",
@@ -107,7 +109,7 @@ export default function DoRootLayout({ children }) {
   // suppressHydrationWarning + the .js gate script: same as the English
   // layout, see the comment there. Keep the two in sync.
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className={fontVars} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js")` }} />
         <script

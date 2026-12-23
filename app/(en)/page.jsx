@@ -270,7 +270,7 @@ export default function Home() {
                   glazed<span>web</span>
                 </span>
               </div>
-              <p style={{ marginTop: 14, fontSize: 13.5, maxWidth: 260, lineHeight: 1.6 }}>
+              <p style={{ marginTop: "var(--space-4)", fontSize: "var(--text-ui)", maxWidth: 260, lineHeight: 1.6 }}>
                 Small-batch websites for small businesses. Baked in Marshall, Michigan, serving the whole state and
                 everywhere else.
               </p>
@@ -293,7 +293,7 @@ export default function Home() {
               </div>
               <div className="col">
                 <b>Contact</b>
-                <span style={{ display: "block", color: "#A6907F", fontSize: 14, marginBottom: 8 }}>
+                <span style={{ display: "block", color: "#A6907F", fontSize: "var(--text-ui)", marginBottom: "var(--space-2)" }}>
                   Marshall, Michigan
                 </span>
                 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
@@ -307,7 +307,7 @@ export default function Home() {
             </div>
           </div>
           <div className="foot-bottom">
-            <span>© 2026 glazedweb. All rights reserved.</span>
+            <span>© 2026 Glazed Web. All rights reserved.</span>
             <span>Websites, fresh daily.</span>
           </div>
         </div>

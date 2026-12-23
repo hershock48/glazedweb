@@ -24,9 +24,9 @@ import { useHomeEffects } from "@/components/homeEffects";
 //    the page first shipped quoting US$. Set at ~RD$58.5/US$ and rounded to
 //    clean numbers: RD$45,000 ≈ US$770, RD$115,000 ≈ US$1,965. (They were
 //    first rounded so a struck-through market price above each one was
-//    exactly double. That figure came off both menus on 2026-12-23.) Costs are in dollars, so if the peso moves far
-//    from that rate the numbers are due a nudge, and lib/pricing.js is the
-//    one place they live.
+//    exactly double. That figure came off both menus on 2026-12-23.) Costs
+//    are in dollars, so if the peso moves far from that rate the numbers are
+//    due a nudge, and lib/pricing.js is the one place they live.
 //  - Angel is named on the page. "A US studio with a person here you can
 //    write to in Spanish" is the pitch; an anonymous foreign site is not.
 //

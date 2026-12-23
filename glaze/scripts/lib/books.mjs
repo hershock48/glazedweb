@@ -404,10 +404,24 @@ const SET = {
   own: 2, // what his own words count for, beside 1 for a search the AI wrote
   spread: 6, // how fast a place further down an order counts for less
   door: 0.2, // a head start for the page his own name for a thing opens
+  // A guidance book's passage counts for half as much again, and its best two for each
+  // way of asking are always opened. With both, its pages were among the 24 on 17 of the
+  // 61 questions and on 4 without. All but three of the 52 pages were on the subject, and
+  // a question about a web page, a car or baseball got none. One more known page was
+  // found (15 of 20) and none was lost. Places kept for them by rule were tried first:
+  // those filled with medicine pages on a question about an oil change.
+  guide: 1.5, sure: 2,
 };
 // The same pages under two covers: the medical encyclopedia is the full one's pages
 // again, and the big survival library holds the four small ones.
 const FAMILY = /^(?:wikipedia|zimgit)(?=[_-])/;
+// Guidance an agency or a service wrote, and the manuals: Ready.gov, the NHS medicines,
+// the Army's medical manuals, the survival library. A forum thread repeats the question
+// in its title and these do not, so on wording alone they lost their places: over the
+// 61 test questions Ready.gov and the NHS had 8 pages among those returned before the
+// rework of 2026-12-22 and none after it, and one answer lost the four hours food keeps
+// in a fridge with the power out. A new book of this kind gets its name added here.
+const GUIDES = /^(?:ready\.gov|nhs\.uk|irp\.fas\.org|zimgit-)/;
 // The books that keep other names for their pages.
 const DOORS = /^(?:wikipedia|wikibooks|wikivoyage)_/;
 
@@ -462,7 +476,7 @@ export function openLibrary(dir, settings = {}) {
       const info = Object.fromEntries(db.prepare("SELECT k, v FROM info").all().map((r) => [r.k, r.v]));
       books.push({
         key: f.replace(/\.zim$/, ""), title: info.title, what: info.what, date: info.date, pages: Number(info.pages), passages: Number(info.passages), scanned: Number(info.scanned) || 0,
-        db, zim: openZim(file), kind: kindOf(file), cuts: new Map(),
+        db, zim: openZim(file), kind: kindOf(file), guide: GUIDES.test(f), cuts: new Map(),
         row: db.prepare("SELECT * FROM p WHERE id=?"),
         top: db.prepare("SELECT rowid AS id, bm25(f, 5, 3, 1) AS s FROM f WHERE f MATCH ? ORDER BY s LIMIT ?"),
         many: db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM f WHERE f MATCH ? LIMIT ${COUNT_TO})`),
@@ -642,6 +656,7 @@ export function openLibrary(dir, settings = {}) {
       const k = `${b.key}:${id}`, hit = found.get(k) || { b, id, place, near: [] };
       hit.place = Math.min(hit.place, place);
       if (q >= 0) hit.near[q] = near;
+      if (b.guide && q >= 0 && place < set.sure) hit.sure = true;
       if (said !== undefined) (hit.door = true), (hit.said = said);
       found.set(k, hit);
     };
@@ -677,12 +692,14 @@ export function openLibrary(dir, settings = {}) {
     // nearest filled up with the AI's short searches. With the full Wikipedia on the
     // shelf that cost 4 of the 12 known pages found without it. So each way of asking
     // sends its own nearest in turn, his own words two at a time.
-    const pool = [...found.values()], open = new Set(pool.filter((h) => h.door));
+    // A guidance book's best for each way of asking are opened on top of those: they are
+    // few, and by nearness alone the forums and the encyclopedia took every turn.
+    const pool = [...found.values()], open = new Set(pool.filter((h) => h.door || h.sure)), most = set.read + pool.filter((h) => h.sure).length;
     const lines = asked.map((_, q) => pool.filter((h) => h.near[q] !== undefined).sort((x, y) => y.near[q] - x.near[q])), at = lines.map(() => 0);
-    for (let more = true; more && open.size < set.read; ) {
+    for (let more = true; more && open.size < most; ) {
       more = false;
       lines.forEach((line, q) => {
-        for (let n = q ? 1 : set.own; n > 0 && at[q] < line.length && open.size < set.read; more = true) {
+        for (let n = q ? 1 : set.own; n > 0 && at[q] < line.length && open.size < most; more = true) {
           const h = line[at[q]++];
           if (!open.has(h)) open.add(h), n--;
         }
@@ -699,22 +716,24 @@ export function openLibrary(dir, settings = {}) {
       // A page of parts for sale has every word in its title and nothing to say.
       const thin = Math.min(1, 0.6 + x.body.length / 1000);
       const fits = asked.map((ts) => (thin * ts.reduce((n, t) => n + weigh(t) * (top.includes(stem(t)) ? 2 : low.includes(stem(t)) ? 1 : 0), 0)) / ts.reduce((n, t) => n + 2 * weigh(t), 0));
-      read.push({ ...x, ...(h.said ? { said: h.said } : {}), fits, place: h.place, score: h.said ? set.door : 0 });
+      read.push({ ...x, ...(h.said ? { said: h.said } : {}), fits, place: h.place, guide: !!h.b.guide, score: h.said ? set.door : 0 });
     }
     asked.forEach((ts, q) => {
       const order = read.filter((x) => x.fits[q] > 0).sort((x, y) => y.fits[q] - x.fits[q] || x.place - y.place);
       order.forEach((x, at) => (x.score += (q ? 1 : set.own) / (set.spread + at)));
     });
+    for (const x of read) if (x.guide) x.score *= set.guide;
     // Two passages from one page at most: five views of one article is one view. And a
     // passage once, whichever book it is in: one place in eight went to an exact repeat.
     const perPage = Object.create(null), seen = new Set();
-    return read.sort((x, y) => y.score - x.score).filter((x) => {
+    const ranked = read.sort((x, y) => y.score - x.score).filter((x) => {
       const family = x.book.match(FAMILY)?.[0], page = family ? `${family}/${x.title}/${x.page || ""}` : `${x.book}/${x.url}/${x.page || ""}`;
       const start = x.body.replace(/\s+/g, " ").slice(0, 160).toLowerCase();
       if (seen.has(start) || (perPage[page] = (perPage[page] || 0) + 1) > 2) return false;
       seen.add(start);
       return true;
-    }).slice(0, want).map(({ fits, place, ...x }) => ({ ...x, peek: peekOf(x.body, all, weigh) }));
+    });
+    return ranked.slice(0, want).map(({ fits, place, guide, ...x }) => ({ ...x, peek: peekOf(x.body, all, weigh) }));
   }
 
   /** The passage that follows this one on the same page or in the same book, or null. */

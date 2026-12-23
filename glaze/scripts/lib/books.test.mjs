@@ -232,6 +232,30 @@ test("a short search the AI wrote does not use up the passages that get read", (
   lib.close();
 });
 
+test("a guidance book's page is opened and gets a head start on pages that repeat the question", () => {
+  const d = path.join(dir, "guide");
+  fs.mkdirSync(d);
+  const page = (t, line) => `<h1>${t}</h1><p>${line.repeat(6)}</p>`;
+  const many = (n, row) => Array.from({ length: n }, (_, i) => row(i + 1));
+  const other = (n) => ["C", `Bed${n}`, `Garden bed ${n}`, "text/html", page(`Garden bed ${n}`, `Tomatoes in bed ${n} want sun and a deep watering twice a week. `)];
+  // The forum's titles are the question over again. The agency's title is one word, and
+  // its page has three of his six words.
+  makeZim(path.join(d, "forum.zim"), [...many(8, (n) => ["C", `Q${n}`, `Is fridge food good after the power went out, part ${n}`, "text/html", page(`Is fridge food good after the power went out, part ${n}`, `My power went out and I wonder how long the fridge food is good, case ${n}. `)]), ...many(30, other)]);
+  makeZim(path.join(d, "ready.gov_en_all_2026-10.zim"), [["C", "food", "Food", "text/html", page("Food", "Food in a shut fridge is good for about four hours once the power is off. ")], ...many(12, other)]);
+  for (const f of ["forum.zim", "ready.gov_en_all_2026-10.zim"]) indexBook(path.join(d, f), () => {});
+  const at = (settings) => {
+    const lib = openLibrary(d, settings), n = lib.search(["power went out how long is the stuff in my fridge good"], 5).findIndex((h) => h.title === "Food");
+    lib.close();
+    return n;
+  };
+  // Treated like any other book, it is ninth of nine and not among the five.
+  assert.equal(at({ guide: 1, sure: 0 }), -1);
+  assert.ok(at({}) >= 0);
+  // With three passages read, the forum is nearer on all three. It is opened all the same.
+  assert.equal(at({ read: 3, sure: 0 }), -1);
+  assert.ok(at({ read: 3 }) >= 0);
+});
+
 test("a scanned book is read by machine, its pages say so, and it gets its real name", () => {
   const d = path.join(dir, "scan");
   fs.mkdirSync(d);

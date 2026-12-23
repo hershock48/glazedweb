@@ -44,6 +44,7 @@
 | share/meta audit | `donna/tools/share.js` | canonical / og:url / twitter audit, written after a site shipped a day with all of them wrong. |
 | ux + walk audits | `donna/tools/ux.js`, `walk.js` | Numbers pulled out of a real render; a walk of the one conversion path the site exists for. |
 | clock-logic test | `stagecoach/tools/test-tonight.mjs` | Tests time-of-day logic against a supplied clock instead of the real one. |
+| Case shots | `tools/case-shots.mjs` | Retakes the work-section pictures on glazedweb.com: each client's live homepage at 1440x900 and on a 390-wide phone, saved as webp in `public/work/` and read by `components/WorkCase.jsx` on both homepages. Hides the things that are true only on the day (a Christmas notice, a give-by date, an open/closed pill) by selector, and warns when a selector matches nothing. Uses the Edge or Chrome already installed, so no browser download. Reuse it for any portfolio or proposal that needs a current picture of a live site. Built 2026-12-23. |
 | filmstrip / shots | `devine/tools/filmstrip.mjs`, `shots.mjs`, `griffin-claw-rebuild/{check,loc,shot}.mjs`, `migas/live.mjs` | Contact sheets and screenshots for looking at rather than measuring. The griffin/migas ones hardcode the sandbox Chromium path. See the portability note in glaze.md. |
 
 ## September 17 reader/recovery follow-up

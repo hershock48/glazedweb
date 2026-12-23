@@ -40,8 +40,12 @@ sponsors. The numbered pages are noindex and off the sitemap on purpose.
 
 ## Notes
 
-The work card on glazedweb.com rolls the shirt number as you scroll, driven by
-`BeANumberMark` in `components/Logo.jsx`. That mark is Be A Number's, used with
-permission, and it is annotated as such in the file.
+The work card on glazedweb.com is a screenshot of the beanumber.org homepage,
+retaken with `node tools/case-shots.mjs beanumber` in the glazedweb repo. The
+picture shows children and names one of them, exactly as their homepage does,
+so look at it at full size on every retake. Until 2026-12-23 the card was a
+drawing that rolled the shirt number as you scrolled, driven by `BeANumberMark`
+in `components/Logo.jsx`. That mark is Be A Number's, used with permission,
+annotated as such in the file, and no longer imported by any page.
 
 Credit reads **"Double Dipped by"**.

@@ -331,64 +331,32 @@
   @media (max-width: 800px) { .work-grid { grid-template-columns: 1fr; } }
   .wcard { display: block; text-decoration: none; color: inherit; border-radius: 18px; overflow: hidden; border: 1px solid rgba(243,234,225,0.12); transition: transform .2s ease; }
   .wcard:hover { transform: translateY(-6px); }
-  .wcard .thumb { height: 190px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; letter-spacing: .06em; }
+  /* The picture: the client's homepage at 16:10, with the same page on a
+     phone set over the lower right corner and cut off by the card's edge.
+     aspect-ratio plus the width/height on the <img> reserve the box, so the
+     lazy images cause no shift. The ground color only shows while they load. */
+  .wcard .shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #171310; }
+  .shot-desk { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .shot-phone {
+    position: absolute; right: 16px; bottom: -22%; width: 25%; height: auto;
+    border-radius: 12px; border: 3px solid #120d0a;
+    /* The 1px cream ring is what separates the phone from the picture behind
+       it. Two of the three sites are dark, and with a shadow alone the phone
+       sank into the desktop shot and read as a smudge at card size. */
+    box-shadow: 0 0 0 1px rgba(243,234,225,.45), 0 12px 26px -6px rgba(0,0,0,.8);
+    transition: transform .35s ease;
+  }
+  .wcard:hover .shot-phone { transform: translateY(-8px); }
   .wcard .meta { padding: 16px 18px; background: rgba(243,234,225,0.05); }
   .wcard .meta b { font-size: 15px; display: block; }
   .wcard .meta span { font-size: 12.5px; color: #A6907F; }
 
-  /* DeVine's card: their real oval logo on their own paper. The logo blooms a
-     touch on hover, the way their cards lift on their own site. */
-  .devine-logo { width: min(240px, 82%); height: auto; transition: transform .35s ease; }
-  #devine-card:hover .devine-logo { transform: scale(1.04) rotate(-1deg); }
-
-  /* Copper Athletic Club card — copper lockup over an amber odds-board glow.
-     Copper #b86d2a on their ink-soft ground measures 4.40, which fails AA for
-     body text but clears the 3:1 large-text threshold comfortably, and this is
-     28px display type. The small spec line uses cream-dim (14.6, AAA) rather
-     than copper for the same reason. */
-  #cac-card .thumb { position: relative; overflow: hidden; }
-  .cac-glow {
-    position: absolute; left: 50%; top: 46%; width: 260px; height: 130px;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(ellipse at center, rgba(184,109,42,0.30), transparent 70%);
-    pointer-events: none;
-  }
-  .cac-lockup { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .cac-word {
-    font-size: 28px; font-weight: 800; letter-spacing: .16em; line-height: 1;
-    color: #b86d2a; text-indent: .16em;
-  }
-  .cac-sub {
-    font-size: 10px; font-weight: 700; letter-spacing: .34em; line-height: 1;
-    color: #d18a48; text-indent: .34em;
-  }
-  .cac-rule {
-    position: relative; z-index: 2;
-    display: block; width: 52px; height: 2px; margin: 14px 0 12px;
-    background: #b86d2a; opacity: .8;
-  }
-  .cac-spec {
-    position: relative; z-index: 2;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .17em;
-    color: #e8e2d8; opacity: .78; text-indent: .17em;
-  }
-  /* .cac-zero and its cacLed blink are gone with the joke. The LED existed to
-     make the zero in "0 TREADMILLS" flicker like a scoreboard bulb; with no
-     zero it would have been a word blinking for no reason. */
-  #cac-card:hover .cac-glow { background: radial-gradient(ellipse at center, rgba(184,109,42,0.44), transparent 70%); }
-
-  /* Be A Number card — logo float + scroll-linked number roll */
-  .ban-logo { animation: banFloat 5s ease-in-out infinite; filter: drop-shadow(0 4px 14px rgba(212,168,67,0.35)); }
-  #ban-card:hover .ban-logo { filter: drop-shadow(0 4px 20px rgba(212,168,67,0.6)); }
-  .ban-counter { font-variant-numeric: tabular-nums; display: inline-block; }
-  .ban-counter.tick { animation: banTick .18s ease-out; }
-  @keyframes banFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-  @keyframes banTick { 0% { transform: scale(1.1); color: #D4A843; } 100% { transform: scale(1); } }
+  /* The drawn cards (DeVine's logo, the COPPER lockup, the Be A Number
+     counter) and their styles were retired 2026-12-23 for screenshots of the
+     live sites. The reasoning is at the top of components/WorkCase.jsx. */
   @media (prefers-reduced-motion: reduce) {
-    .ban-logo { animation: none; }
-    .ban-counter.tick { animation: none; }
-    .devine-logo { transition: none; }
-    #devine-card:hover .devine-logo { transform: none; }
+    .shot-phone { transition: none; }
+    .wcard:hover .shot-phone { transform: none; }
     .step.glazed .num::after { animation: none; }
     /* droplets rest at the drip tips: a bead of glaze, not a hole in the band */
     .hero-droplet { animation: none; }
@@ -622,6 +590,18 @@
   .slot input:focus-visible + span { outline: 3px solid var(--slime-bright); outline-offset: 2px; }
   .slot-note { margin-top: 14px; font-size: 13.5px; color: var(--taupe); line-height: 1.55; }
   .legal-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* 404 (app/(en)/not-found.jsx). The page is short, so the wrapper is a
+     full-height column and <main> takes the slack: without it the dark footer
+     ends halfway up a tall screen with cream showing underneath it. dvh where
+     it exists, so a phone's collapsing address bar does not add a scroll. */
+  .nf-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  .nf-page main { flex: 1; display: flex; align-items: center; }
+  .legal-wrap.nf { text-align: center; padding-top: 30px; padding-bottom: 48px; }
+  .nf .nf-mark { display: flex; justify-content: center; margin-bottom: 8px; }
+  .nf .legal-actions { justify-content: center; margin-top: 24px; }
+  .nf .nf-more { margin-top: 24px; font-size: 14.5px; color: #6B5747; line-height: 1.6; }
+  .nf .nf-more a { color: var(--raspberry-ink); font-weight: 700; }
 
   /* ============ custom-order agreement pages (/agreement/{slug}) ============ */
   /* A note for the client to send on (components/CopyNote.jsx): the text in

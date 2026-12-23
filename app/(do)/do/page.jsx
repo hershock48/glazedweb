@@ -1,6 +1,7 @@
 "use client";
 
-import { LogoDefs, Mark, AnimatedMark, DripDivider, HeroDrip, OpenSign, BeANumberMark } from "@/components/Logo";
+import { LogoDefs, Mark, AnimatedMark, DripDivider, HeroDrip, OpenSign } from "@/components/Logo";
+import { WorkCase } from "@/components/WorkCase";
 import {
   CONTACT_EMAIL,
   DO_REP_NAME,
@@ -253,91 +254,16 @@ export default function HomeDO() {
             Recién horneadas.
           </h2>
           <p className="sec-sub">Trabajos recientes, y espacio en la vitrina para el tuyo.</p>
-          <div className="work-grid">
-            {/* Kept in sync with the English card by hand; see the notes
-                there before changing this card. */}
-            <a
-              id="devine-card"
-              className="wcard reveal"
-              href="https://devinesflowersandbotanicals.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div className="thumb" style={{ background: "#faf7f1" }}>
-                <img
-                  className="devine-logo"
-                  src="/work/devine-logo.webp"
-                  alt=""
-                  width="240"
-                  height="149"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </div>
-              <div className="meta">
-                <b>DeVine&apos;s Flowers &amp; Botanicals</b>
-                <span>Florería · Michigan, EE. UU.</span>
-              </div>
-            </a>
-            <a
-              id="cac-card"
-              className="wcard reveal"
-              href="https://copperac.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div
-                className="thumb"
-                style={{
-                  background: "linear-gradient(150deg,#191919,#0d0d0d)",
-                  color: "#e8e2d8",
-                  flexDirection: "column",
-                  gap: 0,
-                }}
-              >
-                <span className="cac-glow" aria-hidden="true" />
-                <span className="cac-lockup">
-                  <span className="cac-word">COPPER</span>
-                  <span className="cac-sub">ATHLETIC CLUB</span>
-                </span>
-                <span className="cac-rule" aria-hidden="true" />
-                {/* Kept in sync with the English card by hand; see the notes
-                    there before changing this line. */}
-                <span className="cac-spec">EVERY WALL · EVERY SCREEN</span>
-              </div>
-              <div className="meta">
-                <b>Copper Athletic Club</b>
-                <span>Bar deportivo · Michigan, EE. UU.</span>
-              </div>
-            </a>
-            <a
-              id="ban-card"
-              className="wcard reveal"
-              href="https://www.beanumber.org"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <div
-                className="thumb"
-                style={{
-                  background: "linear-gradient(160deg,#1E1B17,#0d0d0d)",
-                  color: "#FFF8F0",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                <BeANumberMark size={54} style={{ color: "#D4A843" }} className="ban-logo" />
-                <span className="ban-counter" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-1px" }}>
-                  № <span id="ban-num">001</span>
-                </span>
-                <span style={{ fontSize: 10.5, letterSpacing: ".22em", opacity: 0.8 }}>CADA NÚMERO ES UN NIÑO</span>
-              </div>
-              <div className="meta">
-                <b>Be A Number International</b>
-                <span>Sin fines de lucro · apadrinamiento infantil · beanumber.org</span>
-              </div>
-            </a>
-          </div>
+          {/* Same cards as the English page, from components/WorkCase.jsx.
+              Only the words under each name are translated here. */}
+          <WorkCase
+            altLead="Página de inicio de"
+            kinds={{
+              devine: "Florería · Michigan, EE. UU.",
+              copperac: "Bar deportivo · Michigan, EE. UU.",
+              beanumber: "Sin fines de lucro · apadrinamiento infantil · beanumber.org",
+            }}
+          />
         </div>
       </section>
 

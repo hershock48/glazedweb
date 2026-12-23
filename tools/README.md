@@ -32,6 +32,7 @@ own browser and leave it unset. Do not run `playwright install` in the sandbox.
 | `gap.mjs` | Does the clearance between two elements hold at every width, or only at the two you screenshotted? |
 | `contrast.mjs` | Which colour pairs fail contrast, grouped so one bad token does not look like fifty separate bugs? |
 | `egress.mjs` | Can the browser reach the public internet at all? (Currently: no.) |
+| `case-shots.mjs` | Not a check. Retakes the screenshots the homepage's work section shows: each client's live homepage on a desktop and on a phone, written to `public/work/`. Needs `sharp` as well, so install all three together: `npm install axe-core playwright-core sharp --no-save`. Look at every file it writes before committing; it photographs somebody else's site on the day you run it. |
 
 Three more harnesses live beside the auditor in `glaze/scripts/`, imported from
 the Pastrami Joe's build where a clean axe run at 390 and 1440 missed seven real

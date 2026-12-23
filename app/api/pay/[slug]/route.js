@@ -3,6 +3,7 @@ import { record, EVENTS } from "@/lib/analytics";
 import { createMonthlyCheckout, monthlyStatus } from "@/lib/monthly";
 import { buildStatus, createBuildCheckout } from "@/lib/buildfee";
 import { stripeKey } from "@/lib/stripe";
+import { acceptCookie, acceptCookieName, acceptedOnRecord, mayPay, validPass } from "@/lib/acceptance";
 
 /**
  * "Pay the build in full", "Pay half now", "Pay the next third", "Pay the
@@ -23,6 +24,9 @@ import { stripeKey } from "@/lib/stripe";
  * Both doors that start a monthly plan are refused while one is running, for
  * the same reason. And when Stripe cannot say what is already paid or running,
  * no door opens: the client is asked to try again, never sold it twice.
+ *
+ * No door opens before the agreement is accepted (lib/acceptance.js): a typed
+ * or stale link goes back to the page, which says to accept first.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,13 +44,28 @@ export async function GET(req, { params }) {
   // the same field for Stripe's success and cancel returns.
   const back = order.agreementUrl || `${origin}/agreement/${order.slug}`;
 
-  const what = new URL(req.url).searchParams.get("what");
+  const query = new URL(req.url).searchParams;
+  const what = query.get("what");
   const kind = what === "build" || what === "both" ? what : what === "half" || what === "part" ? "part" : "monthly";
   if (!stripeKey()) return Response.redirect(`${back}?pay=off&what=${kind}`, 303);
   // A build fee on hold (order.buildFeeHold) is not for sale: the page shows no
   // button, and a typed or stale link must not charge what was agreed to wait.
   if (kind !== "monthly" && order.buildFeeHold && !order.buildFeePaid) return Response.redirect(`${back}?pay=held&what=${kind}`, 303);
+  // What this visitor brought from accepting: the cookie, or `ok` from the link
+  // in their signed copy. The link's pass is saved as the cookie on the way
+  // out, so coming back from Stripe without paying does not lose the button.
+  const ok = query.get("ok");
+  const passes = [ok, req.cookies.get(acceptCookieName(order.slug))?.value];
+  const cookie = validPass(order.slug, ok) ? acceptCookie(order.slug) : null;
   try {
+    if (!acceptedOnRecord(order) && !passes.some((p) => validPass(order.slug, p))) {
+      const [build, monthly] = await Promise.all([buildStatus(order), monthlyStatus(order)]);
+      if (!mayPay(order, { build, monthly, passes })) {
+        // Stripe unreachable: they may have paid already, so do not tell them to accept.
+        const why = build.unsure || monthly.unsure ? "failed" : "accept";
+        return Response.redirect(`${back}?pay=${why}&what=${kind}`, 303);
+      }
+    }
     if (kind !== "monthly") {
       const status = await buildStatus(order);
       if (status.unsure) return Response.redirect(`${back}?pay=failed&what=${kind}`, 303);
@@ -65,7 +84,7 @@ export async function GET(req, { params }) {
     // the webhook and lib/buildfee. The gap between the two is the number
     // that says whether the checkout page itself loses people.
     record(EVENTS.CHECKOUT_OPENED, { slug: order.slug, kind });
-    return Response.redirect(url, 303);
+    return new Response(null, { status: 303, headers: { Location: url, ...(cookie ? { "Set-Cookie": cookie } : {}) } });
   } catch (err) {
     console.error(`[pay] ${kind} checkout for ${order.slug} failed:`, err);
     return Response.redirect(`${back}?pay=failed&what=${kind}`, 303);

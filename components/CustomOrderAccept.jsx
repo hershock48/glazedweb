@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CONTACT_EMAIL } from "@/lib/contact";
 
 /**
@@ -20,6 +21,11 @@ import { CONTACT_EMAIL } from "@/lib/contact";
   is the deposit; alone with `balance` set, it is the balance at launch.
   payHref arrives only once the monthly may start (paid in full and live),
   bothHref is kept for callers that still pass it and is null everywhere now.
+
+  Accepting is what opens the pay doors (lib/acceptance.js). The server sets a
+  cookie and also returns the pass, which goes on the links below so they work
+  in a browser that refuses cookies; refresh() redraws the rows at the top of
+  the page with their buttons.
 */
 export default function CustomOrderAccept({
   slug,
@@ -39,6 +45,7 @@ export default function CustomOrderAccept({
   partWord = "half",
   schedule = "half to start and half at launch",
 }) {
+  const router = useRouter();
   const [state, setState] = useState({ step: "form" });
   const [name, setName] = useState(contactName || "");
   const [title, setTitle] = useState(contactTitle || "");
@@ -47,6 +54,10 @@ export default function CustomOrderAccept({
   const [agreed, setAgreed] = useState(false);
 
   if (state.step === "done") {
+    const pass = (href) => (href && state.ok && !href.includes("ok=") ? `${href}&ok=${state.ok}` : href);
+    payHref = pass(payHref);
+    buildHref = pass(buildHref);
+    halfHref = pass(halfHref);
     return (
       <div className="agr-done" role="status">
         <h3>Accepted. Thank you.</h3>
@@ -120,8 +131,10 @@ export default function CustomOrderAccept({
         setState({ step: "form", error: json.error || "Something went wrong. Nothing was recorded." });
         return;
       }
-      if (json.state === "sent") setState({ step: "done" });
-      else setState({ step: "fallback", record: json.record || "" });
+      if (json.state === "sent") {
+        setState({ step: "done", ok: json.ok });
+        router.refresh();
+      } else setState({ step: "fallback", record: json.record || "" });
     } catch {
       setState({ step: "form", error: `The connection dropped before anything was recorded. Try again, or email ${CONTACT_EMAIL}.` });
     }

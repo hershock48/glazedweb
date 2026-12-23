@@ -231,7 +231,11 @@ Rules:
    already exists, with every light off and every box open. The proposal is
    `pitchUrl` on the row so the mark can go back to it.
 2. **Yes.** Accept on the agreement page; we flip `accepted`. The build fee
-   lights itself.
+   lights itself. The pay buttons stay hidden, and `/api/pay` refuses, until
+   the agreement is accepted (Kevin, 2026-12-23; `lib/acceptance.js`). Accepting
+   opens them in that browser, the link in the client's signed copy opens them
+   anywhere else, and `accepted: true` or money already in opens them for
+   everyone. So flip `accepted` when the email lands.
 3. **The six weeks.** Boxes get ticked as things arrive; the content count goes
    up; steps happen in order. The client opens this page instead of texting.
 4. **Cutover.** The pitch folder is deleted (every pitch build's

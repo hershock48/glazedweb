@@ -30,8 +30,10 @@ Without them the highlight lands somewhere up the page and the sweep runs across
 the card. Scroll-scrubbed, never autoplayed, and off under reduced motion.
 
 **The price melts too.** The build number counts down from a market anchor as
-the card reaches the reader, same 1100ms and cubic ease-out as the menu prices
-on glazedweb, same idle/primed/counting machine so scrolling back up re-arms it.
+the card reaches the reader, 1100ms with a cubic ease-out, on an
+idle/primed/counting machine so scrolling back up re-arms it. (The menu prices
+on glazedweb.com ran the same roll until 2026-12-23, when the market price came
+off the studio's own menu.)
 One card instead of three, so the left-to-right stagger is the only thing
 dropped.
 

@@ -3,7 +3,7 @@
 import { LogoDefs, Mark, AnimatedMark, DripDivider, HeroDrip, OpenSign } from "@/components/Logo";
 import { WorkCase } from "@/components/WorkCase";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { PRICING, usd, num } from "@/lib/pricing";
+import { PRICING, usd } from "@/lib/pricing";
 import { useHomeEffects } from "@/components/homeEffects";
 
 export default function Home() {
@@ -104,10 +104,7 @@ export default function Home() {
               <h3>The Original</h3>
               <div className="flavor">One-pager · classic glaze</div>
               <div className="price">
-                <span className="was" aria-hidden="true">
-                  market <s>{usd(PRICING.us.original.market)}</s>
-                </span>
-                $<span className="price-num" data-from={PRICING.us.original.market} data-to={PRICING.us.original.build}>{num(PRICING.us.original.build)}</span> <small>+ {usd(PRICING.us.original.monthly)}/mo</small>
+                {usd(PRICING.us.original.build)} <small>+ {usd(PRICING.us.original.monthly)}/mo</small>
               </div>
               <ul>
                 <li>A single sharp page that says who you are and gets people to call</li>
@@ -124,10 +121,7 @@ export default function Home() {
               <h3>The Baker&apos;s Dozen</h3>
               <div className="flavor">Full site · double dipped</div>
               <div className="price">
-                <span className="was" aria-hidden="true">
-                  market <s>{usd(PRICING.us.dozen.market)}</s>
-                </span>
-                $<span className="price-num" data-from={PRICING.us.dozen.market} data-to={PRICING.us.dozen.build}>{num(PRICING.us.dozen.build)}</span> <small>+ {usd(PRICING.us.dozen.monthly)}/mo</small>
+                {usd(PRICING.us.dozen.build)} <small>+ {usd(PRICING.us.dozen.monthly)}/mo</small>
               </div>
               <ul>
                 {/* Ordering leads, per Kevin's 2026-09-01 focus ruling: the

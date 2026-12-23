@@ -36,7 +36,6 @@ printed guide, newsletter, centerstagetdc.org registered 2026-08-31).
 ## Open
 
 - Studio facts the demo marks as waiting: what a new dancer wears, how a family puts a card on file, whether parents of older dancers stay, which classes each teacher teaches, office hours, tuition, and a yes on titles and bios.
-
 - Who owns the studio now and signs, and `clientLegal`: TODO on the row. Lead, 2026-12-04: their staff page heads Jamie Markos as "OWNER/ DIRECTOR" and Lisa DuBois as founder (Jamie's own bio there still says Assistant Director). Kevin to confirm before her name goes on the agreement.
 - Whether a dance studio is on the menu under the 2026-09-01 ordering focus (Kevin).
 - Kevin saw an "unsecure and unsafe" warning opening the proposal in another browser (2026-12-04). Every server-side check passed that day: valid `*.glazedweb.com` certificate to 2027-01-06, http redirects to https, no insecure content, both studio domains on valid certificates. Waiting on which browser and the exact wording; the likeliest cause is a phishing filter reacting to the demo, a copy of a real studio's site on our subdomain.

@@ -17,4 +17,12 @@ The block of facts every page hands search engines still names the business Nonn
 - Kevin rules on the price.
 - Decide who it goes to. The proposal is addressed to Ron Cook and Nick Oostendorp. The only address their site prints is the general manager's.
 - Recheck the Google rating and the holiday notices on the day. The December 10 line is the kind of thing they may clean up.
-- Not read: their Facebook and Instagram photos, the MLive article, what Squarespace and OpenTable cost them a month.
+- Not read: their Facebook photos (the page does not open signed out). Read 2026-12-23: Instagram, the photos they posted to Google, both MLive articles, their OpenTable page, the domain record. Their Squarespace and OpenTable bills are not visible from outside; published prices are in the repo's README.
+
+## Added 2026-12-23
+
+- **OpenTable is built in.** OpenTable's own box for restaurant 1212757 sits in the home page, and Reserve on every other page opens it in a sheet. OpenTable's page for them is marked Not bookable and sends guests to their website, so every online booking starts on the site.
+- **Chef's features** from their December 18 Instagram card, editable on the owners' page, with eight of their own feature-dish photos. Six features cards and three wine dinners went on Instagram this fall and none reached the website. That is finding 5 of 14.
+- **History, sourced.** MLive 2016: Ron Cook moved the restaurant to 584. MLive 2023: Jeana Moreno has owned the Pantry at 591 since 2018. The wrong name in the hook comes from Squarespace's Business Information screen, and the audit says so and that they can correct it today.
+- **Domain.** Namecheap, paid through September 2029. Launch day is one setting there.
+- The site was set up in 2015 under the designer's Squarespace account name. Ask whose login owns it.

@@ -58,6 +58,8 @@ export default async function ProjectPage({ params }) {
   const [monthly, build] = await Promise.all([monthlyStatus(order), buildStatus(order)]);
   const monthlyRunning = monthly.state === "active";
   const buildPaid = build.state === "paid" || order.buildFeePaid === true;
+  // A build fee on hold (see the agreement page): the row says so, in the order's own sentence.
+  const hold = !buildPaid && build.state !== "part" && order.buildFee !== 0 && typeof order.buildFeeHold === "string" ? order.buildFeeHold : null;
   const n = installments(order);
   const schedule = order.schedule || "half to start and half at launch";
   const progress = contentProgress(order);
@@ -141,7 +143,7 @@ export default async function ProjectPage({ params }) {
               <div>
                 <b>
                   {order.buildFee === 0 ? "No build fee" : `Build fee, ${money(order.buildFee)}`}
-                  {order.buildFee === 0 ? "" : buildPaid ? ": paid" : build.state === "part" ? (n === 2 ? ": half paid" : `: ${build.count} of ${n} paid`) : ""}
+                  {order.buildFee === 0 ? "" : buildPaid ? ": paid" : build.state === "part" ? (n === 2 ? ": half paid" : `: ${build.count} of ${n} paid`) : hold ? ": on hold" : ""}
                 </b>
                 <span>
                   {order.buildFee === 0
@@ -152,6 +154,8 @@ export default async function ProjectPage({ params }) {
                       ? n === 2
                         ? `Half paid, ${money(build.paid)}. The balance, ${money(build.remaining)}, is due at launch, from the agreement page.`
                         : `${money(build.paid)} paid (${build.count} of ${n}). ${money(build.remaining)} to come, ${schedule} The next one is on the agreement page.`
+                      : hold
+                        ? hold
                       : n === 2
                         ? "Due on acceptance. Half to start and half at launch, or all of it in one go, by card on the agreement page; or we invoice it. Nothing is owed until you choose."
                         : `In ${n} payments of ${money(partFee(order))}: ${schedule} By card on the agreement page, one at a time or in one go; or we invoice it.`}
@@ -167,6 +171,8 @@ export default async function ProjectPage({ params }) {
                 <span>
                   {monthlyRunning
                     ? "Running. Charged to your card on the same day each month; stop it any time with thirty days’ notice, and the site stays yours."
+                    : order.monthlyNow === true && order.live !== true
+                      ? "Not started yet. It can start today, from the button on the agreement page."
                     : (buildPaid || order.monthlyFromLaunch === true) && order.live === true
                       ? "Not started yet. The site is live, so it can start today, from the button on the agreement page."
                       : order.monthlyFromLaunch === true

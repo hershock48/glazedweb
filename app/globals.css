@@ -28,6 +28,18 @@
        from the ink half of the wordmark, so "glazed" and "web" still read as
        two tones. A 7.7% darkening; nobody will see it as a brand change. */
     --taupe: #7F6D5B;
+    /* Two colours added 2026-12-23 after a WCAG 2.2 AA check of the forms.
+       --field-line is the edge of anything you type into or pick: text fields,
+       the flavor cards, the session cards and the time slots. Those edges were
+       rgba(43,30,22,0.12) to 0.14, which measured 1.32 against the white inside
+       them, and a control's edge needs 3. #968574 measures 3.56 on white and
+       3.31 on cream.
+       --focus is the keyboard focus colour on those same controls. It was
+       --slime-bright, which measured 1.57 to 1.69 on the light grounds and also
+       needs 3. Fern is 4.65 on cream, so the ring stays green and can be seen.
+       Links and buttons are not affected: they keep the browser's own ring. */
+    --field-line: #968574;
+    --focus: var(--fern);
 
     /* TYPE. Two faces, both files in app/fonts/ and loaded by lib/fonts.js, so
        nothing is fetched from a font host, at build time or when a page loads. The system stack
@@ -76,7 +88,12 @@
     --space-24: 96px;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  /* scroll-padding-top: the header is sticky, so anything the browser scrolls
+     into view lands under it unless the page says how much room the header
+     takes. Tabbing backwards up the page put the focused button or field 99 to
+     100% behind the header at phone width (WCAG 2.4.11). The same room now
+     applies to the #menu, #process and #work jumps. */
+  html { scroll-behavior: smooth; scroll-padding-top: var(--space-20); }
   body {
     font-family: var(--font-body);
     background: var(--cream); color: var(--chocolate);
@@ -333,12 +350,10 @@
      prices on /do in a three-column card), the monthly drops to the next line
      whole. Without it the "+" stayed behind on the price's line. */
   .mcard .price small { font-size: var(--text-ui); color: var(--taupe); font-weight: 500; letter-spacing: 0; white-space: nowrap; }
-  .mcard .price .was {
-    display: block; font-size: var(--text-xs); font-weight: 600; letter-spacing: .04em;
-    color: var(--taupe); text-transform: uppercase; margin-bottom: var(--space-half);
-  }
-  .mcard .price .was s { text-decoration-color: var(--raspberry); text-decoration-thickness: 2px; }
-  .price-num { font-variant-numeric: tabular-nums; }
+  /* Until 2026-12-23 a struck-through "market $1,500" sat above each price and
+     the number counted down from it on scroll. Both are gone: a crossed-out
+     figure beside ours is a discount pitch, and the studio does not sell on
+     being cheaper. The price is the price. */
   .mcard ul { list-style: none; margin: var(--space-5) 0 var(--space-6); display: grid; gap: var(--space-3); }
   .mcard li { font-size: var(--text-md); color: #5A4A3A; padding-left: var(--space-6); position: relative; line-height: 1.45; }
   .mcard li::before {
@@ -539,11 +554,16 @@
   @media (max-width: 640px) { .flavor-picker { grid-template-columns: 1fr; } }
   .fopt {
     position: relative; display: grid; gap: var(--space-1); cursor: pointer;
-    background: #fff; border: 2px solid rgba(43,30,22,0.12); border-radius: 14px; padding: var(--space-4) var(--space-4);
+    background: #fff; border: 2px solid var(--field-line); border-radius: 14px; padding: var(--space-4) var(--space-4);
     transition: border-color .15s ease, transform .15s ease;
   }
   .fopt:hover { transform: translateY(-2px); }
   .fopt input { position: absolute; opacity: 0; pointer-events: none; }
+  /* The radio inside is invisible, so the card has to show keyboard focus for
+     it. Until 2026-12-23 it showed nothing: arrowing through the three flavors
+     moved the pink "chosen" edge but a card you had only tabbed to looked the
+     same as its neighbours. */
+  .fopt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
   .fopt.on { border-color: var(--raspberry); box-shadow: 0 10px 24px -14px rgba(232,77,138,.5); }
   .fopt b { font-size: var(--text-md); }
   .fblurb { font-size: var(--text-xs); color: var(--fern); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
@@ -557,14 +577,18 @@
   @media (max-width: 640px) { .fgrid { grid-template-columns: 1fr; } }
   .order-form label { display: grid; gap: var(--space-2); font-size: var(--text-ui); font-weight: 700; color: #5A4A3A; }
   .order-form label.full { margin-top: var(--space-4); }
-  .req { color: var(--raspberry); }
+  /* --raspberry-ink, not --raspberry: the asterisk is text, and --raspberry
+     measured 3.34 to 3.53 on these grounds against the 4.5 text needs. */
+  .req { color: var(--raspberry-ink); }
   .order-form input, .order-form textarea, .order-form select {
     font: inherit; font-weight: 500; color: var(--chocolate);
-    background: #fff; border: 2px solid rgba(43,30,22,0.14); border-radius: 12px; padding: var(--space-3) var(--space-3);
+    background: #fff; border: 2px solid var(--field-line); border-radius: 12px; padding: var(--space-3) var(--space-3);
     width: 100%; transition: border-color .15s ease;
   }
   .order-form textarea { line-height: 1.55; resize: vertical; }
-  .order-form input:focus, .order-form textarea:focus, .order-form select:focus { outline: none; border-color: var(--slime-bright); }
+  /* The edge turns fern and a second 2px of fern goes outside it, so a focused
+     field has a 4px ring. It was outline: none with a --slime-bright edge. */
+  .order-form input:focus, .order-form textarea:focus, .order-form select:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
   .terms-box { background: #fff; border: 2px solid rgba(43,30,22,0.1); border-radius: 14px; padding: var(--space-5) var(--space-5); }
   .terms-lead { font-size: var(--text-sm); font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--fern); margin-bottom: var(--space-3); }
   .terms-box ul { list-style: none; display: grid; gap: var(--space-2); }
@@ -577,6 +601,9 @@
     font-size: var(--text-md); font-weight: 600; color: var(--chocolate); cursor: pointer;
   }
   .clickwrap input { width: 21px; height: 21px; flex: none; margin-top: 1px; accent-color: var(--raspberry); cursor: pointer; }
+  /* Listed after the field rule above on purpose: the checkbox sits inside
+     .order-form too, and a 2px ring tight on a 21px box is hard to spot. */
+  .clickwrap input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     /* The link a client clicks to read the terms they are about to accept, and it
      measured 3.58. Of every link on the site this is the one that has to be
      legible. */
@@ -632,13 +659,13 @@
   .session-pick { position: relative; cursor: pointer; }
   .session-pick input { position: absolute; opacity: 0; pointer-events: none; }
   .session-pick span {
-    display: grid; gap: var(--space-1); border: 2px solid rgba(43,30,22,0.14); border-radius: 14px;
+    display: grid; gap: var(--space-1); border: 2px solid var(--field-line); border-radius: 14px;
     padding: var(--space-4) var(--space-4); background: var(--cream); transition: border-color .15s ease;
   }
   .session-pick b { font-size: var(--text-md); color: var(--chocolate); }
   .session-pick small { font-size: var(--text-sm); font-weight: 500; color: #6B5747; line-height: 1.45; }
   .session-pick input:checked + span { border-color: var(--raspberry-deep); background: #fff; }
-  .session-pick input:focus-visible + span { outline: 3px solid var(--slime-bright); outline-offset: 2px; }
+  .session-pick input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
   .slot-days { display: grid; gap: var(--space-4); }
   .slot-day { border: 0; padding: 0; }
   .slot-day legend { font-size: var(--text-xs); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--fern); margin-bottom: var(--space-2); }
@@ -646,12 +673,12 @@
   .slot { position: relative; cursor: pointer; }
   .slot input { position: absolute; opacity: 0; pointer-events: none; }
   .slot span {
-    display: inline-block; border: 2px solid rgba(43,30,22,0.14); border-radius: 999px;
+    display: inline-block; border: 2px solid var(--field-line); border-radius: 999px;
     padding: var(--space-2) var(--space-4); font-size: var(--text-ui); font-weight: 700; color: #5A4A3A; background: var(--cream);
     transition: border-color .15s ease, background .15s ease;
   }
   .slot input:checked + span { border-color: var(--raspberry-deep); background: var(--raspberry-deep); color: #fff; }
-  .slot input:focus-visible + span { outline: 3px solid var(--slime-bright); outline-offset: 2px; }
+  .slot input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
   .slot-note { margin-top: var(--space-4); font-size: var(--text-ui); color: var(--taupe); line-height: 1.55; }
   .legal-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 

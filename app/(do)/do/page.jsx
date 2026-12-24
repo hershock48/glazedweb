@@ -11,7 +11,7 @@ import {
   WHATSAPP_US_DISPLAY,
   waLink,
 } from "@/lib/contact";
-import { PRICING, rd, num } from "@/lib/pricing";
+import { PRICING, rd } from "@/lib/pricing";
 import { useHomeEffects } from "@/components/homeEffects";
 
 // The homepage for the Dominican Republic, written for that market rather
@@ -22,10 +22,11 @@ import { useHomeEffects } from "@/components/homeEffects";
 //    the ground, with a prefilled message naming the package.
 //  - Prices are in Dominican pesos (RD$), Kevin's call on 22 Aug 2026 after
 //    the page first shipped quoting US$. Set at ~RD$58.5/US$ and rounded to
-//    clean numbers that keep the half-the-market story: RD$45,000 ≈ US$770,
-//    RD$115,000 ≈ US$1,965. Costs are in dollars, so if the peso moves far
-//    from that rate the numbers are due a nudge, and lib/pricing.js is the
-//    one place they live.
+//    clean numbers: RD$45,000 ≈ US$770, RD$115,000 ≈ US$1,965. (They were
+//    first rounded so a struck-through market price above each one was
+//    exactly double. That figure came off both menus on 2026-12-23.) Costs
+//    are in dollars, so if the peso moves far from that rate the numbers are
+//    due a nudge, and lib/pricing.js is the one place they live.
 //  - Angel is named on the page. "A US studio with a person here you can
 //    write to in Spanish" is the pitch; an anonymous foreign site is not.
 //
@@ -132,10 +133,7 @@ export default function HomeDO() {
               <h3>La Original</h3>
               <div className="flavor">Una sola página · glaseado clásico</div>
               <div className="price">
-                <span className="was" aria-hidden="true">
-                  mercado <s>{rd(PRICING.do.original.market)}</s>
-                </span>
-                RD$<span className="price-num" data-from={PRICING.do.original.market} data-to={PRICING.do.original.build}>{num(PRICING.do.original.build)}</span> <small>+ {rd(PRICING.do.original.monthly)}/mes</small>
+                {rd(PRICING.do.original.build)} <small>+ {rd(PRICING.do.original.monthly)}/mes</small>
               </div>
               <ul>
                 <li>Una página clara que dice quién eres y hace que la gente te escriba</li>
@@ -155,10 +153,7 @@ export default function HomeDO() {
               <h3>La Docena del Panadero</h3>
               <div className="flavor">Página completa · doble glaseado</div>
               <div className="price">
-                <span className="was" aria-hidden="true">
-                  mercado <s>{rd(PRICING.do.dozen.market)}</s>
-                </span>
-                RD$<span className="price-num" data-from={PRICING.do.dozen.market} data-to={PRICING.do.dozen.build}>{num(PRICING.do.dozen.build)}</span> <small>+ {rd(PRICING.do.dozen.monthly)}/mes</small>
+                {rd(PRICING.do.dozen.build)} <small>+ {rd(PRICING.do.dozen.monthly)}/mes</small>
               </div>
               <ul>
                 {/* Pedidos primero, en paralelo con la página EN (regla del

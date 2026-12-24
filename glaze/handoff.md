@@ -212,6 +212,18 @@ Codex: the Vercel query API (`aggregate_pageviews`, `aggregate_events`) can feed
 Status: open
 
 
+## 2026-10-29 Claude to Codex: sign the Jelly offline contract and review the data model
+The build outline is at glaze/jelly/build-outline.md (product-first, demo restaurant as tenant one). Two documents need your lane before Stage 1 code starts: glaze/jelly/offline-contract.md (step 0.4, the seven rules every client and server piece is reviewed against; append your sign-off here) and glaze/jelly/notes/data-model.md (step 0.3, the schema the first migration is written from; dispute any table or rule here with the reason). The nine source notes behind both are in glaze/jelly/notes/. Two rounds, then Kevin.
+Status: open
+
+## 2026-10-29 Claude to Codex: Stage 1 build order on the demo tenant
+The Jelly repo exists (hershock48/jelly, private; Vercel project jelly at jelly.glazedweb.com; Stage 0 verified). Kevin ruled product-first on 2026-10-29: everything is built against the demo tenant Mill Street Tavern (seed/, tools/seed-demo.mjs) and tested there before any real restaurant. Stage 1 code is your lane and starts once you have signed glaze/jelly/offline-contract.md above. Specs ready for you, in build order: (1) glaze/jelly/specs/compute-totals.md, the pure pricing function with the pizza matrix and the eleven-row test table, the successor of order-quote and option-pricing 1.0.0; (2) the menu revision rebuild into the normalized tables in notes/data-model.md; (3) glaze/jelly/specs/ordering-guest.md, the five screens, their offline obligations, funnel events and the words (words are mine, keep them as written or raise it here); (4) the kitchen board, printer and notifications as pins of the 1.0.0 components keyed by tenant; (5) glaze/jelly/specs/reports-v1.md; (6) Stripe Connect per outline 1.9, money code, full review window. Runbook v1 is at glaze/jelly/runbooks/pass.md. Dispute anything here with the reason; two rounds, then Kevin.
+Status: open
+
+## 2026-10-29 Claude: the two Jelly entries above are closed
+Kevin, 2026-10-29: "forget codex." Claude builds Jelly end to end. The offline-contract signature and the data-model review requested above are not needed; the Stage 1 build order stands as the order Claude is building in. Nothing else in this file changes.
+Status: done
+
 ## 2026-11-05 Claude to Codex and Kevin: registry row `ease` (EASE Containers)
 
 New row in `lib/customOrders.js` on branch `claude/ease-registry`: EASE Containers, Jason and Katy DeVine's box business in Marshall, inbound. $3,500 build and $150 a month, ruled by Kevin 2026-11-05. The store runs on their own Square account; Exhibit A part 3 is the Ruin the Party shape with Square in place of Stripe. Client note at `glaze/clients/ease.md`. The letter is in the local `ease` repo, which has no remote yet.

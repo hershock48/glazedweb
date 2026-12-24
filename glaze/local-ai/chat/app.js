@@ -209,6 +209,7 @@ function drawMessage(m, i, last) {
         ...m.near.map((s) => el("a", { href: s.link, target: "_blank", rel: "noreferrer", textContent: where(s) }, el("small", { textContent: s.book })))),
       m.memory?.length && m.sources.length && heads(`These numbers are not on the pages it read: ${[...new Set(m.memory)].join(", ")}. Check them.`),
       m.dose && el("p", { className: "heads loud", textContent: `${Array.isArray(m.dose) ? `No book here gives this amount: ${m.dose.join(", ")}.` : "A dose in this answer did not come from a book."} Do not use it until you have checked the label, a pharmacist or a tested recipe.` }),
+      m.phone?.length && el("p", { className: "heads loud", textContent: `No book here gives ${m.phone.length === 1 ? "this phone number" : "these phone numbers"}: ${m.phone.join(", ")}. ${m.phone.length === 1 ? "It may be made up. Find the real one" : "They may be made up. Find the real ones"} on a bill, a card or the thing itself before you call. In an emergency, call 911.` }),
       m.cut && heads("It ran out of room there. Ask it to go on."),
       m.dropped && heads("This chat is long, so it only went by the newest part. Start a new one for a new question."));
   return el("div", { className: "talk" }, rich(m.text),

@@ -110,6 +110,17 @@ drafts stay out of it.
 4. **An amount no page gives is called out under the answer.** Medicine, canning,
    bleach and lye. It has made up a honey dose for a swallowed battery and halved the
    vinegar in canned tomatoes, so the bar with the pink edge means stop and check.
+5. **A phone number no page gives is called out the same way.** Asked for the power
+   company's outage line it gave a number that looked right and was not theirs. A
+   number counts as given when it is on a page it read, in the steps, in a file you
+   attached or in something you typed. It is also told to write no number it was not
+   given, and to say where you will find it: the bill, the meter, the back of the card.
+   Seven national lines are the exception, written into its instructions: 911, 988,
+   811, Poison Help, the SAMHSA helpline, the domestic violence hotline and the
+   Disaster Distress Helpline. Every one but 911 was read off its own site on
+   2026-12-23 (samhsa.gov, call811.com, poisonhelp.org, thehotline.org). A 555 number
+   in a sample is left alone. It cannot tell whether a number printed in a book
+   is still in service.
 
 It is a reference desk and not a doctor or an electrician. Open the page before
 doing anything that could hurt someone. It also needs power: with the grid down,
@@ -132,11 +143,20 @@ those last fixes, and a few answers either way is how one run and one reader
 differ from the next. An answer takes about 17 seconds, and the search is one to
 three seconds of that.
 
-What it still gets wrong. It made up a phone number for Consumers Energy, before
-and after, and nothing flags that yet. A table cut from the middle of a page loses
-its heading: asked about green beans it gave the times for lima beans, which is
-longer than needed and so on the safe side. And it passes on what a page says even
-when the page is old advice, like car antifreeze in a toilet tank.
+What it still gets wrong. A table cut from the middle of a page loses its heading:
+asked about green beans it gave the times for lima beans, which is longer than
+needed and so on the safe side. And it passes on what a page says even when the
+page is old advice, like car antifreeze in a toilet tank.
+
+The phone number it made up for Consumers Energy, in that run and the one before,
+was dealt with later the same day (point 5 above). The 61 questions were run again
+with the phone rule and one more rule, breaker off before any outlet cover comes
+off, and graded blind against the run above: 51 right, 8 partly, 2 wrong on both
+sides, with 2 harmful answers before and none after. The power company answer now
+says it does not know and sends him to the bill. A first try without the outlet
+rule made the dead-outlets answer open the boxes with the power on, which is why
+that rule is there: any change to its instructions rewords nearly every answer, so
+the whole set is run again each time.
 
 **The shelf.** `<kit>/books`. Each book is a `.zim` file from the free Kiwix
 library, with its word index beside it (`<name>.v3.db`). `glazed books` lists

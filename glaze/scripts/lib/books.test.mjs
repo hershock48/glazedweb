@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { addCards, appPage, cut, english, indexBook, indexed, kindOf, leaveSettled, oldIndexes, openLibrary, passagesOf, peekOf, placeOf, readSheet, sectionsOf, strayDose } from "./books.mjs";
+import { addCards, appPage, cut, english, indexBook, indexed, kindOf, leaveSettled, oldIndexes, openLibrary, passagesOf, peekOf, placeOf, readSheet, sectionsOf, strayDose, strayPhones } from "./books.mjs";
 import { makeZim } from "./zim-fixture.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "books-"));
@@ -324,4 +324,28 @@ test("a dose no page gave is caught", () => {
   assert.deepEqual(strayDose("Give them four teaspoons (20 mL) of honey.", "Honey can reduce the injury."), ["20 ml", "4 tsp"]);
   assert.deepEqual(strayDose("Add 1 tablespoon of 5% vinegar per pint jar.", "Keep the jars hot."), ["1 tbsp"]);
   assert.deepEqual(strayDose("Give 2 teaspoons.", "give two teaspoons"), []);
+});
+
+test("a phone number nothing gave is caught, however it is written", () => {
+  // What it said for the power company on 2026-12-19 and 2026-12-23, both ways.
+  assert.deepEqual(strayPhones("Call 800-477-6200 for Consumers Energy outages.", "PAGES:\n(none found)"), ["800-477-6200"]);
+  assert.deepEqual(strayPhones("Call 1-800-477-6200 for outages. That is 1 (800) 477-6200.", ""), ["1-800-477-6200"]);
+  // A number on a page, in the steps or in his own words is his to use, in any spelling.
+  const page = "Report an outage: (800) 477-5050.";
+  for (const said of ["Call 800-477-5050 [1].", "Call 1-800-477-5050.", "Call 800.477.5050.", "Call +1 800 477 5050.", "Call 18004775050."]) assert.deepEqual(strayPhones(said, page), [], said);
+  assert.deepEqual(strayPhones("Poison Help is 1-800-222-1222.", "Poison Help, any hour, free: 1-800-222-1222."), []);
+  // The three-digit lines are the same everywhere.
+  assert.deepEqual(strayPhones("Call 911 first. Call 811 before you dig, and 988 if you are in crisis.", ""), []);
+  // Seven digits only where the line is about calling, or part numbers would set it off.
+  assert.deepEqual(strayPhones("Call the township office at 781-3990.", ""), ["781-3990"]);
+  assert.deepEqual(strayPhones("Call the township office at 781-3990.", "Township hall, 269 781-3990"), []);
+  assert.deepEqual(strayPhones("The belt is part 285-7530. The filter is 12345-6789.", ""), []);
+  assert.deepEqual(strayPhones("Call an electrician. A 120-240 volt, 14-2 cable carries 1,000 to 2,000 watts. Sold 2026-12-23 for $1,234.56.", ""), []);
+  assert.deepEqual(strayPhones("From abroad, dial +44 20 7946 0958.", ""), ["+44 20 7946 0958"]);
+  assert.deepEqual(strayPhones("From abroad, dial +44 20 7946 0958.", "London office: +44 20 7946 0958"), []);
+  // A 555 number reaches nobody. It is what a sample is filled in with.
+  assert.deepEqual(strayPhones("Plumber: (555) 010-5555 (example only). Call 555-0142. Link: tel:+15551234567", ""), []);
+  assert.deepEqual(strayPhones("Call the shop at 781-5553.", ""), ["781-5553"]);
+  // Each made-up number once, in the order it was said.
+  assert.deepEqual(strayPhones("Gas: 800-111-2222.\nPower: 800-333-4444.\nGas again: (800) 111-2222.", ""), ["800-111-2222", "800-333-4444"]);
 });

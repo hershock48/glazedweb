@@ -801,3 +801,38 @@ export function strayDose(text, pages) {
   const known = new Set(amounts(pages, true));
   return [...new Set(amounts(text))].filter((x) => !known.has(x));
 }
+
+/** The phone numbers in the answer that nothing in front of it gave, as the answer wrote
+ *  them. Asked for the power company's outage line it gave 800-477-6200 from memory, a
+ *  number that looks right and is not theirs, on 2026-12-19 and again on 2026-12-23
+ *  after it was told never to guess one. `given` is everything a number may fairly come
+ *  from: the pages, the steps on screen, his files, his own words.
+ *
+ *  Only the digits are compared, so "(800) 477-5050" on a page covers "1-800-477-5050"
+ *  in the answer. A seven-digit number, or ten digits run together, counts only in a
+ *  line about calling, or every part number would set this off. 911 and the other
+ *  three-digit lines are never matched: they are the same everywhere. A number with 555
+ *  in it is one nobody can be reached on, the kind written into a sample, and is left
+ *  alone: asked for a contact card to copy, it filled one with seven of them. */
+export function strayPhones(text, given) {
+  const CALL = /\b(?:call(?:s|ed|ing)?|phone|dial|text|hotline|helpline|tel|fax)\b/i;
+  const have = given.replace(/[\s().+\u00a0\u2010-\u2015-]/g, "");
+  const sample = (k) => (k.length === 7 ? /^555/ : k.length === 10 ? /^(?:555|\d{3}555)/ : /(?!)/).test(k);
+  const out = new Map();
+  for (let line of text.split("\n")) {
+    const take = (re, key) => {
+      line = line.replace(re, (m) => {
+        const k = key(m.replace(/\D/g, ""));
+        if (k && !sample(k) && !have.includes(k) && !out.has(k)) out.set(k, m.trim());
+        return k ? " ".repeat(m.length) : m;
+      });
+    };
+    take(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/g, (d) => d.slice(-10));
+    // Another country's number: the digits after the plus sign, eight or more of them.
+    take(/\+\d{1,3}(?:[\s.-]?\(?\d{1,4}\)?){2,5}/g, (d) => (d.length === 11 && d[0] === "1" ? d.slice(1) : d.length >= 8 && d.length <= 15 ? d : ""));
+    if (!CALL.test(line)) continue;
+    take(/\b1?\d{10}\b/g, (d) => d.slice(-10));
+    take(/(?<![\d.-])\d{3}[.-]\d{4}\b(?![.-]?\d)/g, (d) => d);
+  }
+  return [...out.values()];
+}

@@ -23,7 +23,7 @@ On December 24, 2026 we tried every document link on the 111 product pages. 106 
 
 ## Rules for this account
 
-- The two unowned names, the staff server addresses, the staff email addresses and the pages that carry them are printed nowhere: no page, no repo, no chat. They go, free, to whoever Stryker names.
+- The two unowned names, the staff server addresses, the staff email addresses and the pages that carry them are printed nowhere: no page, no repo, no chat. They are sent free, and only when the request comes from a stryker.com address and names who should receive them. That is the offer the proposal and the breakdown print.
 - Never register the two names. Never open the staff server or the sales library.
 - Say a document "does not open". Their own notice says a document may be under review.
 

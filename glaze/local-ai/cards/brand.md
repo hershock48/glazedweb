@@ -16,8 +16,9 @@ credit), and the look of a client's site (palette and type).
 | raspberry-deep | #CE3672 | Backgrounds behind white text: buttons, badges. |
 | raspberry-ink | #C9356F | Link text on a light ground. |
 | slime | #BFE07A | The glaze green, on dark grounds. |
-| slime-bright | #A9D65C | Focus borders, hover edges. |
-| fern | #467C3D | Small bold text on a light ground. |
+| slime-bright | #A9D65C | Hover edges, step discs. Never a focus colour: too pale on cream and white. |
+| fern | #467C3D | Small bold text on a light ground. Also keyboard focus on form controls (`--focus`). |
+| field-line | #968574 | The edge of a text field, a pickable card or a time slot. |
 | chocolate | #2B1E16 | Body text. |
 | chocolate-2 | #201712 | Dark sections and footers. |
 | cream | #FDF6EC | The page. |

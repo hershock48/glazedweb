@@ -107,12 +107,13 @@ took a full audit to find.**
 
 | Token | Hex | What it is for |
 |---|---|---|
-| `--raspberry` | `#E84D8A` | The brand pink. Accents, borders, the h1 flourish, hovers, focus rings, list bullets. **Never as text on cream and never under white text.** |
+| `--raspberry` | `#E84D8A` | The brand pink. Accents, borders, the h1 flourish, hovers, list bullets. **Never as text on cream and never under white text.** |
 | `--raspberry-deep` | `#CE3672` | Backgrounds that carry white text: buttons, badges, the CTA band. White on it is 4.78. |
 | `--raspberry-ink` | `#C9356F` | Link text on a light ground. 4.63 on cream, 4.89 on the white cards. |
 | `--slime` | `#BFE07A` | The glaze green. Dark grounds, the hero drip band, hover states in the footer. |
-| `--slime-bright` | `#A9D65C` | Focus borders, card hover edges, the numbered step discs. |
-| `--fern` | `#467C3D` | Small bold text on a light ground: kickers, flavours, step labels. 4.65. |
+| `--slime-bright` | `#A9D65C` | Card hover edges, the numbered step discs, the edge of the terms box. **Never a focus colour:** it measures 1.57 to 1.69 on the light grounds. |
+| `--fern` | `#467C3D` | Small bold text on a light ground: kickers, flavours, step labels. 4.65. Also the keyboard focus colour on form controls, through `--focus`. |
+| `--field-line` | `#968574` | The edge of anything you type into or pick: text fields, flavor cards, session cards, time slots. 3.56 on white, 3.31 on cream; a control's edge needs 3. |
 | `--chocolate` | `#2B1E16` | Body ink. |
 | `--chocolate-2` | `#201712` | Dark sections and every footer. |
 | `--cream` | `#FDF6EC` | The page. |

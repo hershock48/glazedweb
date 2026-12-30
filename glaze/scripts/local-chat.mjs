@@ -39,7 +39,7 @@ import {
 } from "./local.mjs";
 import { checkFacts } from "./lib/local-checks.mjs";
 import { calendar, dayNotes } from "./lib/days.mjs";
-import { addCards, appPage, leaveSettled, openLibrary, placeOf, readSheet, strayDose } from "./lib/books.mjs";
+import { addCards, appPage, leaveSettled, openLibrary, placeOf, readSheet, strayDose, strayPhones } from "./lib/books.mjs";
 import { asksToSend, bareCode, buildIndex, findClients, fitHistory, ownWords, splitDraft, strangerTo, titleFrom } from "./lib/chat-sort.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -555,7 +555,8 @@ async function lookUp(c, last, { put, signal }) {
     // never there is taken out.
     // It spoke on something an earlier card settles: the card goes back on screen.
     showSteps(earlier.filter((x) => leaveSettled(r.text, [x.settled]) !== leaveSettled(r.text, [/(?!)/])));
-    let text = leaveSettled(r.text, bound).replace(/\[(?:from )?memory\]/gi, "(from memory)").replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : ""));
+    // It once marked a line it took from its own rules "[System Instruction]", as if that were a page.
+    let text = leaveSettled(r.text, bound).replace(/\s?\[system instructions?\]/gi, "").replace(/\[(?:from )?memory\]/gi, "(from memory)").replace(/\s?\[(\d+)\]/g, (m, n) => (used[n - 1] ? m : ""));
     // Every line of it was on something the steps settle.
     const bare = !text.replace(/The books here do not cover this, so this is from memory[.:]?/g, "").trim();
     if (bare) text = STEPS_COVER;
@@ -566,6 +567,12 @@ async function lookUp(c, last, { put, signal }) {
     const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
     const fc = checkFacts(text.replace(/\[\d+\]/g, ""), `${shown}\n${pagesText}\n${files}\n${asked.join("\n")}\n911`, "");
     const stray = strayDose(text, pagesText);
+    // A number may come from a page, the steps, his files, or anything said in this chat
+    // before now, his words or an answer that passed this same check. The whole emergency
+    // sheet counts too: its numbers were read against their sources, card shown or not.
+    // So does the short list of national lines in its own instructions.
+    const heard = c.messages.slice(0, c.messages.indexOf(last) + 1).filter((m) => m.role === "you" || !m.phone).map((m) => m.text || "").join("\n");
+    const phones = strayPhones(text, `${shown}\n${pagesText}\n${files}\n${heard}\n${read(path.join(PAGE, "emergencies.md"))}\n${system}`);
     return {
       role: "talk",
       looked: true,
@@ -576,9 +583,12 @@ async function lookUp(c, last, { put, signal }) {
       // ones, and answered from memory. He can still open them and judge for himself.
       near: cited.length || bare ? [] : used.slice(0, 3).map((p) => ({ book: p.bookTitle, title: p.title, head: p.head, page: p.page, link: pageLink(p), ...(p.scan ? { scan: true } : {}) })),
       noBooks: !lib.books.length,
-      memory: fc.hard.map((h) => h.shown),
+      // A phone number has its own bar below, so it is not listed here as well.
+      memory: fc.hard.filter((h) => h.kind !== "phone number").map((h) => h.shown),
       // Told never to give a dose without a page, it gave one for amoxicillin anyway.
       dose: stray.length ? stray : false,
+      // Told never to guess a phone number, it gave one for the power company anyway.
+      phone: phones.length ? phones : false,
       dropped: said.dropped,
       cut: r.finish === "length",
     };
